@@ -1,0 +1,4792 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#ece7dc">
+  <meta name="description" content="Recipe Scale — tactile offline recipe card scaler. Tap any ingredient amount to rescale the whole card proportionally.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Recipe Scale">
+  <meta property="og:description" content="Tap any ingredient amount to rescale the whole recipe card proportionally. 100% offline, zero uploads.">
+  <title>Recipe Scale</title>
+  <meta name="robots" content="noindex">
+  <style>
+:root {
+  --bg: #ece7dc;
+  --bg-dot: #dfd8ca;
+  --surface: #fbf8f1;
+  --surface-edge: #efe8da;
+  --ink: #26231e;
+  --muted: #5a5246;
+  --accent: #8c3f2e;
+  --accent-soft: #f3e4df;
+  --rule-accent: #c58d7f;
+  --done: #4b6453;
+  --line: #dad1bf;
+  --radius: 10px;
+  --tap-min: 44px;
+  --top-gap: 18px;
+  --font-ui: system-ui, -apple-system, "Segoe UI", "PingFang TC", "Noto Sans TC", "Hiragino Sans", sans-serif;
+  --font-serif: ui-serif, Georgia, "Iowan Old Style", "Noto Serif TC", "Songti TC", "Yu Mincho", serif;
+  font: 100%/1.5 var(--font-ui);
+  color: var(--ink);
+  background-color: var(--bg);
+}
+
+@supports (height: 1svh) {
+  :root { --top-gap: clamp(16px, 2.8svh, 28px); }
+}
+@media (max-height: 500px) {
+  :root { --top-gap: 12px; }
+}
+
+* { box-sizing: border-box; }
+
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap)) max(14px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(rgba(90, 82, 70, 0.08) 0.75px, transparent 0.75px),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.25), rgba(140, 125, 102, 0.08));
+  background-size: 18px 18px, 100% 100%;
+  overflow-x: clip;
+}
+
+main {
+  width: min(100%, 46rem);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Error escape banner */
+.error-banner {
+  width: min(100%, 46rem);
+  margin-bottom: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  border: 1px solid #b86a59;
+  background: #fdf2ef;
+  color: #5d2418;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+/* Header */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.brand-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+}
+
+#appTitle {
+  font-family: var(--font-serif);
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  overflow-wrap: anywhere;
+}
+
+.ver-group {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  user-select: text;
+}
+
+#version {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.byline {
+  color: #6b6255;
+  font-weight: 400;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+button,
+select,
+input,
+textarea,
+#offline {
+  font: inherit;
+  color: inherit;
+}
+
+button,
+select,
+#offline {
+  min-height: var(--tap-min);
+  border-radius: var(--radius);
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+button {
+  border: 1px solid transparent;
+  background: transparent;
+  padding: 8px 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+button:active:not(:disabled) {
+  transform: translateY(1px);
+  filter: brightness(0.95);
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+select {
+  min-height: var(--tap-min);
+  padding: 6px 10px;
+  border: 1px solid #cfc6b4;
+  background: rgba(251, 248, 241, 0.9);
+  font-size: 0.95rem;
+}
+
+#language {
+  min-width: max(7.4rem, 112px);
+  max-width: 11.5rem;
+  white-space: nowrap;
+}
+
+#help {
+  min-width: var(--tap-min);
+  padding: 0;
+  border: 1px solid #cfc6b4;
+  background: rgba(251, 248, 241, 0.9);
+  font-weight: 700;
+  font-size: 1rem;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Recipe card index tabs */
+.tabs-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  min-width: 0;
+  margin-bottom: -1px;
+  position: relative;
+  z-index: 3;
+}
+
+.card-tabs {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  overflow-x: auto;
+  scroll-padding-inline: 8px;
+  scrollbar-width: none;
+  padding-top: 2px;
+}
+.card-tabs::-webkit-scrollbar { display: none; }
+
+.tab-btn {
+  flex: 0 0 auto;
+  min-height: 44px;
+  max-width: 12.5rem;
+  padding: 8px 13px;
+  border-radius: 8px 8px 0 0;
+  border: 1px solid #d4cbb9;
+  border-bottom: 1px solid #c8beaa;
+  background: #e5decb;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+  text-align: center;
+}
+
+.tab-btn[aria-selected="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 700;
+  border-color: #c8beaa;
+  border-bottom-color: var(--surface);
+  position: relative;
+  z-index: 2;
+}
+
+.tab-add {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 6px 11px;
+  border: 1px solid #c8beaa;
+  background: rgba(251, 248, 241, 0.8);
+  color: var(--ink);
+  font-size: 0.88rem;
+  font-weight: 600;
+  white-space: nowrap;
+  margin-bottom: 4px;
+}
+
+.tab-add:hover {
+  background: var(--surface);
+}
+
+.inline-notice {
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--rule-accent);
+  background: var(--accent-soft);
+  color: #5c2519;
+  font-size: 0.9rem;
+}
+
+/* Heavy cotton stacked index card */
+.card-stack {
+  position: relative;
+  padding-bottom: 10px;
+}
+
+.card-stack::before,
+.card-stack::after {
+  content: "";
+  position: absolute;
+  border-radius: 8px;
+  border: 1px solid #d2c8b4;
+  pointer-events: none;
+}
+
+.card-stack::before {
+  inset: 4px 5px 4px 5px;
+  background: #f1ece0;
+  box-shadow: 0 3px 8px rgba(48, 39, 28, 0.06);
+}
+
+.card-stack::after {
+  inset: 8px 10px 0 10px;
+  background: #e8e1d2;
+  z-index: -1;
+}
+
+.recipe-card {
+  position: relative;
+  z-index: 1;
+  background-color: var(--surface);
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.55) 0%, rgba(239, 232, 218, 0.25) 100%),
+    repeating-linear-gradient(90deg, rgba(110, 96, 75, 0.015) 0 1px, transparent 1px 4px);
+  border: 1px solid #c8beaa;
+  border-radius: 6px 8px 8px 8px;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.9) inset,
+    0 -2px 0 rgba(205, 194, 174, 0.45) inset,
+    0 10px 24px -10px rgba(48, 39, 28, 0.18),
+    0 2px 6px rgba(48, 39, 28, 0.07);
+  padding: clamp(14px, 2.2vw, 22px) clamp(14px, 3vw, 26px) clamp(12px, 2vw, 18px);
+}
+
+/* Iconic terracotta double rule under card header */
+.card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 2px solid var(--accent);
+  box-shadow: 0 3px 0 0 var(--surface), 0 4px 0 0 var(--rule-accent);
+  margin-bottom: 11px;
+}
+
+.card-title-group {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+#cardTitle {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(1.3rem, 3.8vw, 1.75rem);
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.card-yield {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+
+.factor-box {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: end;
+  min-width: 5.4rem;
+}
+
+.factor-readout {
+  font-family: var(--font-ui);
+  font-size: clamp(1.3rem, 3.6vw, 1.65rem);
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  white-space: nowrap;
+}
+
+.anchor-caption {
+  margin-top: 2px;
+  font-size: 0.78rem;
+  color: var(--muted);
+  max-width: 11rem;
+  overflow-wrap: anywhere;
+}
+
+/* Quick ratio chips */
+.ratio-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.ratio-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ratio-chip {
+  min-width: 48px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid #d4cbb9;
+  background: rgba(255, 255, 255, 0.6);
+  color: var(--ink);
+  font-size: 0.92rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ratio-chip.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.btn-text {
+  min-height: 44px;
+  padding: 6px 10px;
+  color: var(--accent);
+  font-weight: 600;
+  font-size: 0.9rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.scale-hint {
+  margin: 2px 0 6px;
+  font-size: 0.85rem;
+  color: var(--muted);
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.prep-progress {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--done);
+  white-space: nowrap;
+}
+
+/* Ruled index card ingredient rows */
+.ingredient-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+
+.ing-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 49px;
+  padding: 2px;
+  border-bottom: 1px solid var(--line);
+  transition: background-color 140ms ease;
+}
+
+.ing-row.is-anchor {
+  box-shadow: inset 3px 0 0 0 var(--accent);
+  background: rgba(140, 63, 46, 0.045);
+}
+
+.ing-check {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.check-circle {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.75px solid #a99f8d;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.75);
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.check-circle svg {
+  width: 14px;
+  height: 14px;
+  opacity: 0;
+  stroke: #fff;
+  stroke-width: 2.5;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ing-row.is-checked .check-circle {
+  background: var(--done);
+  border-color: var(--done);
+}
+
+.ing-row.is-checked .check-circle svg {
+  opacity: 1;
+}
+
+.ing-name-wrap {
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ing-name {
+  font-size: 1.03rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  position: relative;
+}
+
+.ing-row.is-checked .ing-name {
+  color: #776f62;
+  text-decoration: line-through;
+  text-decoration-color: var(--done);
+  text-decoration-thickness: 1.5px;
+}
+
+.anchor-tag {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--accent);
+  border: 1px solid var(--rule-accent);
+  background: var(--accent-soft);
+  padding: 1px 6px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.ing-qty-btn {
+  min-width: 5.8rem;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid #d7cebc;
+  background: rgba(255, 255, 255, 0.75);
+  color: var(--ink);
+  font-size: 1.05rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  justify-content: flex-end;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.ing-qty-btn:hover {
+  border-color: var(--rule-accent);
+  background: #fff;
+}
+
+.ing-row.is-anchor .ing-qty-btn {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: #6b2b1d;
+}
+
+.ing-row.is-checked .ing-qty-btn {
+  opacity: 0.58;
+}
+
+.ing-qty-static {
+  min-width: 4.5rem;
+  text-align: end;
+  padding: 6px 10px;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.ing-unit {
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.ing-row.is-anchor .ing-unit {
+  color: #6b2b1d;
+}
+
+/* Collapsible method notes */
+.steps-panel {
+  margin-top: 12px;
+  border-top: 1px dashed #d3c9b6;
+}
+
+.steps-panel summary {
+  padding: 10px 2px;
+  min-height: 44px;
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.steps-text {
+  margin: 0 0 10px;
+  padding: 8px 12px;
+  border-inline-start: 2px solid var(--line);
+  color: #3e382f;
+  font-size: 0.95rem;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Card footer toolbar */
+.card-footer {
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.footer-primary,
+.footer-secondary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.btn-tool {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #d4cbb9;
+  background: rgba(255, 255, 255, 0.72);
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.btn-tool:hover {
+  background: #fff;
+}
+
+.btn-tool[aria-pressed="true"] {
+  background: var(--done);
+  border-color: var(--done);
+  color: #fff;
+}
+
+.btn-quiet {
+  background: transparent;
+  color: var(--muted);
+}
+
+/* Empty state */
+.empty-card {
+  background: var(--surface);
+  border: 1px solid #c8beaa;
+  border-radius: 8px;
+  padding: 32px 22px;
+  text-align: center;
+}
+
+.empty-card h1 {
+  margin: 0 0 6px;
+  font-family: var(--font-serif);
+  font-size: 1.4rem;
+}
+
+.empty-card p {
+  margin: 0 0 18px;
+  color: var(--muted);
+}
+
+.empty-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Shared button styles */
+.btn-primary {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+  padding: 10px 18px;
+}
+
+.btn-primary:hover {
+  filter: brightness(1.06);
+}
+
+.btn-secondary {
+  border: 1px solid #cfc6b4;
+  background: #f0eadc;
+  color: var(--ink);
+  font-weight: 600;
+  padding: 9px 14px;
+}
+
+.btn-danger-ghost {
+  border: 1px solid #d5b2a9;
+  color: #8b2b1a;
+  font-weight: 600;
+  padding: 9px 12px;
+}
+
+.btn-danger-ghost.is-armed {
+  background: #8b2b1a;
+  border-color: #8b2b1a;
+  color: #fff;
+}
+
+/* Fixed non-shifting toast */
+.toast {
+  position: fixed;
+  inset-block-end: max(18px, env(safe-area-inset-bottom));
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  max-width: min(92vw, 28rem);
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: #26231e;
+  color: #fbf8f1;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.9rem;
+}
+
+html[dir="rtl"] .toast {
+  transform: translateX(50%);
+}
+
+.toast-undo {
+  min-height: 36px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(251, 248, 241, 0.16);
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+/* Dialogs */
+dialog {
+  color: var(--ink);
+  width: min(94vw, 28rem);
+  max-height: 88dvh;
+  overflow: auto;
+  border: 1px solid #c8beaa;
+  border-radius: 14px;
+  background: var(--surface);
+  padding: 20px;
+  box-shadow: 0 20px 50px rgba(32, 26, 18, 0.25);
+}
+
+dialog.dialog-wide {
+  width: min(95vw, 38rem);
+}
+
+dialog::backdrop {
+  background: rgba(34, 30, 24, 0.42);
+}
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.dialog-head h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.2rem;
+}
+
+.icon-close {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid #d4cbb9;
+  background: #f0eadc;
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.dialog-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.muted-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+/* Scale dialog */
+.scale-ing-name {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.scale-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.scale-input-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 50px;
+  padding: 8px 12px;
+  border: 1.5px solid #c8beaa;
+  border-radius: var(--radius);
+  background: #fff;
+  font-size: 1.4rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.scale-unit {
+  font-weight: 600;
+  color: var(--muted);
+  min-width: 2.2rem;
+}
+
+.step-btn {
+  min-width: 48px;
+  min-height: 50px;
+  border: 1px solid #cfc6b4;
+  background: #f0eadc;
+  font-size: 1.4rem;
+  font-weight: 600;
+}
+
+/* Editor form */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.field input,
+.field textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 11px;
+  border: 1px solid #cfc6b4;
+  border-radius: 8px;
+  background: #fff;
+  font-weight: 400;
+}
+
+.field textarea {
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.field-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.import-box {
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px dashed #c8beaa;
+  background: #f3eee3;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.import-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ing-col-heads {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 0.85fr) minmax(0, 0.8fr) 44px;
+  gap: 6px;
+  font-size: 0.78rem;
+  color: var(--muted);
+  padding-inline: 2px;
+}
+
+.editor-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.editor-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 0.85fr) minmax(0, 0.8fr) 44px;
+  gap: 6px;
+  align-items: center;
+}
+
+.editor-row input {
+  min-width: 0;
+  padding: 8px 9px;
+}
+
+.editor-row input[data-col="qty"] {
+  font-variant-numeric: tabular-nums;
+}
+
+.row-del-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid #d4cbb9;
+  color: var(--muted);
+  font-size: 1.15rem;
+}
+
+.btn-add-row {
+  align-self: flex-start;
+  margin-top: 2px;
+}
+
+.field-error {
+  margin: 0;
+  color: #8b2b1a;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.dialog-actions-split {
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
+.dialog-actions-left,
+.dialog-actions-right {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Help dialog */
+.help-share-box {
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #f3eee3;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.btn-share {
+  width: 100%;
+}
+
+.share-fallback {
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid #c8beaa;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 0.85rem;
+}
+
+.help-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.help-sections p {
+  margin: 0;
+  line-height: 1.6;
+  font-size: 0.94rem;
+}
+
+#update[hidden] { display: none; }
+#update {
+  max-width: 100%;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: #e5decb;
+  overflow-wrap: anywhere;
+}
+#update:disabled { opacity: 0.6; }
+#updateStatus:not(:empty) {
+  display: block;
+  margin-block: 6px;
+  font-size: 0.92rem;
+}
+
+#offline {
+  display: block;
+  margin-top: 12px;
+  padding: 10px 14px;
+  text-align: center;
+  background: #e5decb;
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+#versions {
+  margin-block: 14px;
+  border-block: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+#versions summary {
+  display: list-item;
+  margin: 0;
+  padding-block: 12px;
+  min-height: 46px;
+  font-weight: 600;
+  cursor: pointer;
+}
+#versions[open] { padding-bottom: 10px; }
+#versions p { margin: 6px 0 12px; font-size: 0.92rem; line-height: 1.5; }
+.current-version { font-weight: 600; }
+#pastVersions { list-style: none; padding: 0; margin: 0; }
+#pastVersions li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+#pastVersions div { flex: 1 0 6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+#pastVersions time { display: block; font-weight: 400; font-size: 0.85rem; color: var(--muted); }
+#pastVersions a,
+#allVersions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink);
+  background: #e5decb;
+  text-decoration: none;
+  padding: 8px 12px;
+  border-radius: 10px;
+  min-width: 48px;
+  min-height: 44px;
+  text-align: center;
+}
+#pastVersions span { display: flex; flex-wrap: wrap; gap: 6px; flex: 2 0 max-content; max-width: 100%; }
+#pastVersions a { flex: 1 0 auto; min-width: 4rem; max-width: 100%; }
+#allVersions { width: 100%; margin-top: 4px; }
+
+h3 {
+  margin: 14px 0 4px;
+  font-size: 0.98rem;
+}
+
+#helpDialog p {
+  margin-top: 4px;
+  font-size: 0.93rem;
+}
+
+footer {
+  border-top: 1px solid var(--line);
+  margin-top: 18px;
+  padding-top: 12px;
+  font-size: 0.9rem;
+}
+
+.footer-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.footer-links a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent);
+}
+
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.8rem;
+}
+
+/* Mobile single-hand ergonomics */
+@media (max-width: 560px) {
+  .topbar {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .brand-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+  #appTitle {
+    font-size: 1.05rem;
+    line-height: 1.2;
+  }
+  .ver-group {
+    font-size: 0.72rem;
+    line-height: 1.2;
+  }
+  .card-head {
+    gap: 8px;
+  }
+  .ing-row {
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+  .ing-qty-btn {
+    min-width: 5.2rem;
+    padding: 6px 10px;
+    font-size: 1rem;
+  }
+  .editor-row,
+  .ing-col-heads {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.85fr) minmax(0, 0.75fr) 44px;
+    gap: 4px;
+  }
+  .card-footer {
+    gap: 6px;
+  }
+  .footer-primary,
+  .footer-secondary {
+    flex: 1 1 auto;
+  }
+  .footer-primary .btn-tool,
+  .footer-secondary .btn-tool {
+    flex: 1 1 auto;
+    padding: 8px 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+</head>
+<body>
+  <div id="errorBanner" class="error-banner" role="alert" hidden>
+    <span data-text="errorBanner">Something went wrong. Your data stays on this device.</span>
+    <button id="reloadApp" type="button" data-text="reload">Reload</button>
+  </div>
+
+  <main>
+    <header class="topbar">
+      <div class="brand-row">
+        <strong id="appTitle" data-text="appTitle">Recipe Scale</strong>
+        <span class="ver-group" dir="ltr"><small id="version"></small><small class="byline">by TaiOne</small></span>
+      </div>
+      <div class="header-actions">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <div class="tabs-bar" aria-label="Recipe cards">
+      <div id="cardTabs" class="card-tabs" role="tablist"></div>
+      <button id="newCard" type="button" class="tab-add" aria-label="New card">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        <span data-text="newCard">New card</span>
+      </button>
+    </div>
+
+    <div id="storageWarn" class="inline-notice" role="status" hidden></div>
+
+    <section id="emptyState" class="empty-card" hidden>
+      <h1 data-text="emptyTitle">No recipe cards yet</h1>
+      <p data-text="emptyHint">Create your own card or restore the 3 classic starter cards.</p>
+      <div class="empty-actions">
+        <button id="emptyNew" type="button" class="btn-primary" data-text="newCard">New card</button>
+        <button id="restoreBuiltins" type="button" class="btn-secondary" data-text="restoreBuiltins">Restore 3 starter cards</button>
+      </div>
+    </section>
+
+    <div id="cardStack" class="card-stack">
+      <article id="recipeCard" class="recipe-card">
+        <div class="card-head">
+          <div class="card-title-group">
+            <h1 id="cardTitle"></h1>
+            <p id="cardYield" class="card-yield"></p>
+          </div>
+          <div class="factor-box">
+            <output id="factorReadout" class="factor-readout" dir="ltr">×1.00</output>
+            <span id="anchorCaption" class="anchor-caption" dir="auto"></span>
+          </div>
+        </div>
+
+        <div class="ratio-strip">
+          <div class="ratio-chips" role="group" aria-label="Quick scale">
+            <button type="button" class="ratio-chip" data-factor="0.5">½×</button>
+            <button type="button" class="ratio-chip" data-factor="1">1×</button>
+            <button type="button" class="ratio-chip" data-factor="1.5">1.5×</button>
+            <button type="button" class="ratio-chip" data-factor="2">2×</button>
+          </div>
+          <button id="resetScale" type="button" class="btn-text" data-text="resetScale" hidden>Reset ×1</button>
+        </div>
+
+        <p class="scale-hint">
+          <span data-text="scaleHelp">Tap any ingredient amount to rescale the whole card.</span>
+          <span id="prepProgress" class="prep-progress" dir="ltr"></span>
+        </p>
+
+        <ul id="ingredientList" class="ingredient-list"></ul>
+
+        <details id="stepsPanel" class="steps-panel">
+          <summary data-text="stepsSummary">Method notes</summary>
+          <p id="stepsText" class="steps-text"></p>
+        </details>
+
+        <div class="card-footer">
+          <div class="footer-primary">
+            <button id="wakeToggle" type="button" class="btn-tool" aria-pressed="false">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+              <span id="wakeLabel" data-text="wakeOff">Keep awake</span>
+            </button>
+            <button id="copyRecipe" type="button" class="btn-tool">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              <span data-text="copyRecipe">Copy recipe</span>
+            </button>
+          </div>
+          <div class="footer-secondary">
+            <button id="clearChecks" type="button" class="btn-tool btn-quiet" data-text="clearChecks" hidden>Clear marks</button>
+            <button id="editCard" type="button" class="btn-tool btn-quiet">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+              <span data-text="editCard">Edit</span>
+            </button>
+          </div>
+        </div>
+      </article>
+    </div>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true" hidden>
+    <span id="toastText"></span>
+    <button id="toastUndo" type="button" class="toast-undo" data-text="undo" hidden>Undo</button>
+  </div>
+
+  <!-- Quick scale dialog when tapping any ingredient quantity -->
+  <dialog id="scaleDialog" aria-labelledby="scaleDialogTitle">
+    <form id="scaleForm" class="dialog-form" novalidate>
+      <div class="dialog-head">
+        <h2 id="scaleDialogTitle" data-text="scaleDialogTitle">Set what you have</h2>
+        <button id="scaleClose" type="button" class="icon-close" aria-label="Close">×</button>
+      </div>
+      <p id="scaleIngName" class="scale-ing-name"></p>
+      <p id="scaleBaseInfo" class="muted-note"></p>
+      <div class="scale-input-row">
+        <button id="scaleMinus" type="button" class="step-btn" aria-label="−">−</button>
+        <input id="scaleInput" type="number" inputmode="decimal" step="any" min="0.01" aria-labelledby="scaleIngName">
+        <span id="scaleUnit" class="scale-unit"></span>
+        <button id="scalePlus" type="button" class="step-btn" aria-label="+">+</button>
+      </div>
+      <p id="scaleError" class="field-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button id="scaleCancel" type="button" class="btn-secondary" data-text="scaleCancel">Cancel</button>
+        <button type="submit" class="btn-primary" data-text="scaleApply">Rescale card</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Create / Edit recipe card dialog -->
+  <dialog id="editorDialog" class="dialog-wide" aria-labelledby="editorTitle">
+    <form id="editorForm" class="dialog-form" novalidate>
+      <div class="dialog-head">
+        <h2 id="editorTitle" data-text="editorNewTitle">New recipe card</h2>
+        <button id="editorClose" type="button" class="icon-close" aria-label="Close">×</button>
+      </div>
+
+      <label class="field">
+        <span data-text="fieldTitle">Card title</span>
+        <input id="fieldTitle" type="text" maxlength="80" autocomplete="off">
+      </label>
+
+      <label class="field">
+        <span data-text="fieldYield">Yield note (optional)</span>
+        <input id="fieldYield" type="text" maxlength="60" autocomplete="off">
+      </label>
+
+      <div class="field">
+        <div class="field-head-row">
+          <span data-text="fieldIngredients">Ingredients &amp; base amounts</span>
+          <button id="toggleImport" type="button" class="btn-text" data-text="importToggle">Paste ingredient lines</button>
+        </div>
+
+        <div id="importBox" class="import-box" hidden>
+          <textarea id="importText" rows="4"></textarea>
+          <div class="import-actions">
+            <span id="importError" class="field-error" hidden></span>
+            <button id="importBtn" type="button" class="btn-secondary" data-text="importBtn">Parse &amp; add</button>
+          </div>
+        </div>
+
+        <div class="ing-col-heads" aria-hidden="true">
+          <span data-text="colName">Ingredient</span>
+          <span data-text="colQty">Qty</span>
+          <span data-text="colUnit">Unit</span>
+          <span></span>
+        </div>
+        <div id="editorRows" class="editor-rows"></div>
+        <button id="addRowBtn" type="button" class="btn-secondary btn-add-row">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          <span data-text="addRow">Add row</span>
+        </button>
+      </div>
+
+      <label class="field">
+        <span data-text="fieldSteps">Method notes (optional)</span>
+        <textarea id="fieldSteps" rows="3" maxlength="1200"></textarea>
+      </label>
+
+      <p id="editorError" class="field-error" role="alert" hidden></p>
+
+      <div class="dialog-actions dialog-actions-split">
+        <div class="dialog-actions-left">
+          <button id="deleteCardBtn" type="button" class="btn-danger-ghost" data-text="deleteCard" hidden>Delete card</button>
+          <button id="duplicateCardBtn" type="button" class="btn-secondary" data-text="duplicateCard" hidden>Duplicate</button>
+        </div>
+        <div class="dialog-actions-right">
+          <button type="submit" class="btn-primary" data-text="saveCard">Save card</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Help & Settings dialog -->
+  <dialog id="helpDialog" aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" class="icon-close" aria-label="Close">×</button>
+    </form>
+
+    <div class="help-share-box">
+      <button id="shareApp" type="button" class="btn-primary btn-share">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg>
+        <span data-text="shareApp">Share this tool</span>
+      </button>
+      <p class="muted-note" data-text="helpShareHint">Shares only the public tool link, never your saved cards.</p>
+      <input id="shareUrlFallback" type="text" readonly class="share-fallback" hidden>
+    </div>
+
+    <div class="help-sections">
+      <p><strong data-text="helpScaleTitle">Anchor scaling.</strong> <span data-text="helpScaleBody"></span></p>
+      <p><strong data-text="helpCheckTitle">Cross off prep.</strong> <span data-text="helpCheckBody"></span></p>
+      <p><strong data-text="helpCardsTitle">Local recipe cards.</strong> <span data-text="helpCardsBody"></span></p>
+      <p><strong data-text="helpWakeTitle">Kitchen wake lock.</strong> <span data-text="helpWakeBody"></span></p>
+      <p><strong data-text="helpPrivacyTitle">Zero uploads.</strong> <span data-text="helpPrivacyBody"></span></p>
+    </div>
+
+    <p data-text="fixedVersion"></p>
+
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=recipe-scale&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">More apps by TaiOne ↗</a>
+        <details dir="ltr" lang="en"><summary>© 2026 TaiOne · MIT License</summary><pre>MIT License
+
+Copyright (c) 2026 TaiOne
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre></details>
+      </div>
+    </footer>
+  </dialog>
+<script>
+const RELEASE = 'v001';
+</script>
+<script>
+'use strict';
+
+// All 18 supported locales with identical key sets and placeholder contracts.
+const messages = {
+  "en": {
+    "name": "English",
+    "appTitle": "Recipe Scale",
+    "appDesc": "Tactile offline recipe card scaler — tap any ingredient amount to rescale everything proportionally.",
+    "pastTitle": "Version history",
+    "pastCurrent": "Current version",
+    "pastHint": "Open a fixed version in a new tab with separate settings, or download its HTML file. Your current app stays unchanged.",
+    "openPast": "Open",
+    "savePast": "Download",
+    "pastAll": "Show all versions",
+    "pastLoading": "Loading…",
+    "pastEmpty": "No earlier versions available.",
+    "pastUnavailable": "Connect to the internet and reopen version history to retry.",
+    "language": "Language",
+    "auto": "Automatic",
+    "help": "Help",
+    "close": "Close",
+    "installApple": "In Safari, tap Share → Add to Home Screen → Add.",
+    "installAndroid": "In Chrome, open the ⋮ menu and choose Install or Add to Home screen. Follow the prompts.",
+    "download": "Download offline HTML",
+    "browserUpdates": "Your browser checks for updates when you open this page.",
+    "updates": "To update this installed app, select “Check for updates and install”. The new version takes effect next time you open it.",
+    "downloadHelp": "Save the current version as an offline HTML file. This does not update the installed app. Download again for a newer version.",
+    "fixedVersion": "The HTML file never updates itself, even online. Download it again for a newer version.",
+    "author": "TaiOne sounds like Taiwan. If these little tools make your day a bit easier, I hope they’ll bring Taiwan a little closer to your heart.",
+    "feedback": "Report issue / suggestion / wish",
+    "moreApps": "More apps by TaiOne ↗",
+    "clear": "Clear",
+    "checkUpdate": "Check for updates and install",
+    "checking": "Checking…",
+    "latest": "Already up to date.",
+    "updated": "Update saved. It will apply next time you open the app.",
+    "updateFailed": "Update failed. Try again when online.",
+    "shareApp": "Share this tool",
+    "copied": "Copied",
+    "copyFailed": "Copy unavailable. Select the URL manually.",
+    "newCard": "New card",
+    "editCard": "Edit",
+    "copyRecipe": "Copy recipe",
+    "recipeCopied": "Scaled recipe copied",
+    "resetScale": "Reset ×1",
+    "anchorLabel": "Anchor",
+    "anchorHint": "By {name} {qty}",
+    "scaleBase": "Base recipe",
+    "scaleHelp": "Tap any ingredient amount to rescale the whole card.",
+    "stepsSummary": "Method notes",
+    "wakeOn": "Screen awake",
+    "wakeOff": "Keep awake",
+    "wakeUnsupported": "Screen wake lock is unavailable in this browser.",
+    "wakeFailed": "Could not keep the screen awake.",
+    "clearChecks": "Clear marks",
+    "checksCleared": "Cleared prep marks",
+    "undo": "Undo",
+    "doneCount": "{done}/{total} ready",
+    "scaleDialogTitle": "Set what you have",
+    "scaleCurrentBase": "Original amount: {qty}",
+    "scaleApply": "Rescale card",
+    "scaleCancel": "Cancel",
+    "scaleInvalid": "Enter a number greater than 0.",
+    "editorNewTitle": "New recipe card",
+    "editorEditTitle": "Edit recipe card",
+    "fieldTitle": "Card title",
+    "fieldYield": "Yield note (optional)",
+    "fieldIngredients": "Ingredients & base amounts",
+    "fieldSteps": "Method notes (optional)",
+    "colName": "Ingredient",
+    "colQty": "Qty",
+    "colUnit": "Unit",
+    "addRow": "Add row",
+    "removeRow": "Remove row",
+    "importToggle": "Paste ingredient lines",
+    "importPlaceholder": "One per line, e.g.\nBread flour 300g\nWarm water 195ml\nSalt 6g",
+    "importBtn": "Parse & add",
+    "importEmpty": "No ingredients found to parse.",
+    "saveCard": "Save card",
+    "duplicateCard": "Duplicate",
+    "deleteCard": "Delete card",
+    "deleteConfirm": "Tap again to delete",
+    "needTitle": "Please enter a card title.",
+    "needIngredient": "Add at least one ingredient.",
+    "emptyTitle": "No recipe cards yet",
+    "emptyHint": "Create your own card or restore the 3 classic starter cards.",
+    "restoreBuiltins": "Restore 3 starter cards",
+    "storageWarn": "Saved data could not be read. Restored starter cards safely.",
+    "errorBanner": "Something went wrong. Your data stays on this device.",
+    "reload": "Reload",
+    "helpShareHint": "Shares only the public tool link, never your saved cards.",
+    "helpScaleTitle": "Anchor scaling.",
+    "helpScaleBody": "Tap any ingredient amount on the card, enter what you have on hand, and every other quantity updates proportionally. Tap Reset ×1 to return to the original ratio.",
+    "helpCheckTitle": "Cross off prep.",
+    "helpCheckBody": "Tap the circle beside an ingredient to strike it through as you measure. Clear marks includes an Undo option.",
+    "helpCardsTitle": "Local recipe cards.",
+    "helpCardsBody": "Create, edit, duplicate, or paste ingredient lists. Starter cards translate with your language until you customize them.",
+    "helpWakeTitle": "Kitchen wake lock.",
+    "helpWakeBody": "Keep awake uses the browser Screen Wake Lock API (no silent audio). Some browsers or battery-saver modes may pause or refuse it.",
+    "helpPrivacyTitle": "Zero uploads.",
+    "helpPrivacyBody": "All recipes, scales, and prep marks stay in this browser’s local storage. Use Download offline HTML for a permanent standalone copy.",
+    "uG": "g",
+    "uMl": "ml",
+    "uEgg": "eggs",
+    "uTsp": "tsp",
+    "uTbsp": "tbsp",
+    "uPcs": "pcs",
+    "uPinch": "pinch",
+    "rSouffleTitle": "Japanese Soufflé Pancakes",
+    "rSouffleYield": "2 servings · Starter card",
+    "rSouffleSteps": "Separate eggs. Whisk yolks with milk, flour, and vanilla. Beat whites with sugar to soft glossy peaks. Fold gently, cover on low heat 4 min per side with a splash of water.",
+    "rSconesTitle": "Classic Buttermilk Scones",
+    "rSconesYield": "6 scones · Starter card",
+    "rSconesSteps": "Whisk dry ingredients. Cut cold butter into pea-sized crumbs. Add milk gently, fold twice, cut into 6 rounds, brush with egg wash, and bake at 200°C for 15–18 min.",
+    "rPizzaTitle": "Basic Pizza Dough",
+    "rPizzaYield": "2 crusts · Starter card",
+    "rPizzaSteps": "Dissolve sugar and yeast in warm water. Stir in flour, salt, and olive oil. Knead 8 min until smooth. Proof 60 min, divide in 2, stretch, and bake hot until blistered.",
+    "ingEgg": "Eggs",
+    "ingMilk": "Milk",
+    "ingCakeFlour": "Cake flour",
+    "ingApFlour": "All-purpose flour",
+    "ingBreadFlour": "Bread flour",
+    "ingSugar": "Sugar",
+    "ingVanilla": "Vanilla extract",
+    "ingButter": "Unsalted butter",
+    "ingBakingPowder": "Baking powder",
+    "ingSalt": "Salt",
+    "ingWarmWater": "Warm water",
+    "ingYeast": "Dry yeast",
+    "ingOliveOil": "Olive oil"
+  },
+  "zh-TW": {
+    "name": "繁體中文",
+    "appTitle": "倍數食譜卡",
+    "appDesc": "手寫厚磅食譜卡離線換算工具：點一下任一食材改成現有克數，整張調料即時等比連動。",
+    "pastTitle": "歷史版本",
+    "pastCurrent": "目前版本",
+    "pastHint": "開啟舊版會另開分頁，版本固定、設定分開保存，不影響目前版本。也可下載單檔 HTML。",
+    "openPast": "開啟",
+    "savePast": "下載",
+    "pastAll": "顯示全部版本",
+    "pastLoading": "載入中…",
+    "pastEmpty": "目前沒有可用的舊版。",
+    "pastUnavailable": "無法載入。請確認網路連線後重新展開歷史版本。",
+    "language": "語言",
+    "auto": "自動偵測",
+    "help": "使用說明",
+    "close": "關閉",
+    "installApple": "在 Safari 點「分享」→「加入主畫面」→「加入」。",
+    "installAndroid": "在 Chrome 點「⋮」，選擇「安裝」或「加到主畫面」，再依畫面提示操作。",
+    "download": "下載離線版 HTML",
+    "browserUpdates": "連網開啟或重新載入時，瀏覽器會自動檢查並套用新版。",
+    "updates": "主畫面版只在你按「檢查更新並安裝」時更新，下次開啟時生效。",
+    "downloadHelp": "另存目前版本為離線 HTML。下載不會更新主畫面版。要用新版，請更新後再下載。",
+    "fixedVersion": "離線 HTML 即使連網也不會自動更新。想用新版時，請重新下載。",
+    "author": "TaiOne，諧音「臺灣」。希望你喜歡這些小工具，也因此多喜歡臺灣一點。",
+    "feedback": "回報問題／建議／敲碗",
+    "moreApps": "查看 TaiOne 的其他應用程式 ↗",
+    "clear": "清除",
+    "checkUpdate": "檢查更新並安裝",
+    "checking": "檢查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下載，下次開啟時生效。",
+    "updateFailed": "更新失敗，請確認連線後再試。",
+    "shareApp": "分享此工具",
+    "copied": "已複製",
+    "copyFailed": "無法複製，請手動選取網址。",
+    "newCard": "新增食譜卡",
+    "editCard": "編輯",
+    "copyRecipe": "複製配方",
+    "recipeCopied": "已複製換算配方",
+    "resetScale": "重設 ×1",
+    "anchorLabel": "基準",
+    "anchorHint": "依 {name} {qty}",
+    "scaleBase": "原配基準",
+    "scaleHelp": "點一下任一食材數值，整張配方立刻等比連動換算。",
+    "stepsSummary": "做法筆記",
+    "wakeOn": "防熄屏中",
+    "wakeOff": "廚房防熄屏",
+    "wakeUnsupported": "此瀏覽器不支援螢幕防熄屏。",
+    "wakeFailed": "無法啟用防熄屏，請確認省電設定。",
+    "clearChecks": "清除劃記",
+    "checksCleared": "已清除備料劃記",
+    "undo": "復原",
+    "doneCount": "已備 {done}/{total}",
+    "scaleDialogTitle": "改成手邊現有的量",
+    "scaleCurrentBase": "原配方基準：{qty}",
+    "scaleApply": "套用連動",
+    "scaleCancel": "取消",
+    "scaleInvalid": "請輸入大於 0 的數字。",
+    "editorNewTitle": "新增食譜卡",
+    "editorEditTitle": "編輯食譜卡",
+    "fieldTitle": "食譜名稱",
+    "fieldYield": "份量備註（選填）",
+    "fieldIngredients": "食材與基準數量",
+    "fieldSteps": "做法筆記（選填）",
+    "colName": "食材",
+    "colQty": "數量",
+    "colUnit": "單位",
+    "addRow": "新增一行食材",
+    "removeRow": "移除此列",
+    "importToggle": "從文字批次匯入食材",
+    "importPlaceholder": "每行一項，例如：\n高筋麵粉 300g\n溫水 195ml\n鹽 6g",
+    "importBtn": "解析並加入",
+    "importEmpty": "找不到可解析的食材。",
+    "saveCard": "儲存食譜卡",
+    "duplicateCard": "另存一份",
+    "deleteCard": "刪除食譜卡",
+    "deleteConfirm": "再按一次確認刪除",
+    "needTitle": "請填寫食譜名稱。",
+    "needIngredient": "請至少填寫一項食材。",
+    "emptyTitle": "目前沒有食譜卡",
+    "emptyHint": "建立自己的配方，或恢復內建 3 張經典範例卡。",
+    "restoreBuiltins": "恢復 3 張範例卡",
+    "storageWarn": "本機資料格式異常，已安全恢復預設範例卡。",
+    "errorBanner": "發生未預期錯誤。你的食譜仍留在瀏覽器中。",
+    "reload": "重新載入",
+    "helpShareHint": "僅分享工具公開網址，不會帶出你的自訂食譜。",
+    "helpScaleTitle": "基準等比換算。",
+    "helpScaleBody": "點一下卡上任一食材的克數或顆數，改成你手邊實際有的量，整張食譜立即依同比例更新。按「重設 ×1」回到原配方。",
+    "helpCheckTitle": "滑掉已備食材。",
+    "helpCheckBody": "點一下左側圓框即可劃掉已秤好的食材；「清除劃記」附有復原按鈕，誤按也能救回。",
+    "helpCardsTitle": "收藏多張本機卡。",
+    "helpCardsBody": "可自由新增、編輯、另存或批次貼上文字匯入食材。未修改的範例卡會隨介面語言自動切換。",
+    "helpWakeTitle": "廚房防熄屏提醒。",
+    "helpWakeBody": "採用瀏覽器標準 Screen Wake Lock（絕不使用無聲音訊）。部分裝置或省電模式可能暫停或無法啟用。",
+    "helpPrivacyTitle": "零上傳隱私。",
+    "helpPrivacyBody": "所有食譜、倍數與劃記皆僅儲存在本機瀏覽器。可下載離線 HTML 永久帶走使用。",
+    "uG": "g",
+    "uMl": "ml",
+    "uEgg": "顆",
+    "uTsp": "小匙",
+    "uTbsp": "大匙",
+    "uPcs": "份",
+    "uPinch": "少許",
+    "rSouffleTitle": "日式舒芙蕾鬆餅",
+    "rSouffleYield": "2 份 · 內建範例",
+    "rSouffleSteps": "蛋黃蛋白分離。蛋黃加牛奶、低筋麵粉與香草精拌勻；蛋白分次加糖打發至小彎鉤。輕柔翻拌後，小火加蓋並滴少許水，每面煎約 4 分鐘。",
+    "rSconesTitle": "經典原味司康",
+    "rSconesYield": "6 顆 · 內建範例",
+    "rSconesSteps": "粉類過篩拌勻，加入冰硬奶油丁搓成細粒。倒入牛奶輕拌並對折壓平兩次，壓出 6 顆圓片，表面刷蛋液後 200°C 烤 15–18 分鐘。",
+    "rPizzaTitle": "基礎手桿比薩麵團",
+    "rPizzaYield": "2 片 · 內建範例",
+    "rPizzaSteps": "溫水化開糖與酵母，拌入高筋麵粉、鹽與橄欖油揉約 8 分鐘至光滑。室溫發酵 60 分鐘後分 2 球，手桿成型高溫烘烤。",
+    "ingEgg": "雞蛋",
+    "ingMilk": "牛奶",
+    "ingCakeFlour": "低筋麵粉",
+    "ingApFlour": "中筋麵粉",
+    "ingBreadFlour": "高筋麵粉",
+    "ingSugar": "細砂糖",
+    "ingVanilla": "香草精",
+    "ingButter": "無鹽奶油",
+    "ingBakingPowder": "泡打粉",
+    "ingSalt": "鹽",
+    "ingWarmWater": "溫水",
+    "ingYeast": "速發乾酵母",
+    "ingOliveOil": "橄欖油"
+  },
+  "zh-CN": {
+    "name": "简体中文",
+    "appTitle": "倍数食谱卡",
+    "appDesc": "手写厚磅食谱卡离线换算工具：点一下任意食材改成现有克数，整张调料即时等比联动。",
+    "pastTitle": "历史版本",
+    "pastCurrent": "当前版本",
+    "pastHint": "旧版会在新标签页中打开，版本固定，设置单独保存，不影响当前版本。也可下载单个 HTML 文件。",
+    "openPast": "打开",
+    "savePast": "下载",
+    "pastAll": "显示全部版本",
+    "pastLoading": "正在加载…",
+    "pastEmpty": "暂无可用的旧版。",
+    "pastUnavailable": "加载失败。请联网后重新展开历史版本。",
+    "language": "语言",
+    "auto": "自动检测",
+    "help": "使用说明",
+    "close": "关闭",
+    "installApple": "在 Safari 中点“分享”→“添加到主屏幕”→“添加”。",
+    "installAndroid": "在 Chrome 中点按“⋮”，选择“安装”或“添加到主屏幕”，再按提示操作。",
+    "download": "下载离线版 HTML",
+    "browserUpdates": "浏览器每次打开时自动检查并更新。",
+    "updates": "主屏幕版仅在你点击“检查更新并安装”时更新，下次打开时生效。",
+    "downloadHelp": "将当前版本另存为离线 HTML。下载不会更新已安装的应用。更新后请重新下载。",
+    "fixedVersion": "离线 HTML 即使联网也不会自动更新。想用新版时，请重新下载。",
+    "author": "TaiOne，谐音“台湾”。希望你喜欢这些小工具，也因此多喜欢台湾一点。",
+    "feedback": "反馈问题／建议／许愿",
+    "moreApps": "查看 TaiOne 的其他应用 ↗",
+    "clear": "清除",
+    "checkUpdate": "检查更新并安装",
+    "checking": "检查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下载，下次打开时生效。",
+    "updateFailed": "更新失败，请检查网络后重试。",
+    "shareApp": "分享此工具",
+    "copied": "已复制",
+    "copyFailed": "无法复制，请手动选取网址。",
+    "newCard": "新建食谱卡",
+    "editCard": "编辑",
+    "copyRecipe": "复制配方",
+    "recipeCopied": "已复制换算配方",
+    "resetScale": "重置 ×1",
+    "anchorLabel": "基准",
+    "anchorHint": "按 {name} {qty}",
+    "scaleBase": "原配基准",
+    "scaleHelp": "点一下任意食材数值，整张配方立刻等比联动换算。",
+    "stepsSummary": "做法笔记",
+    "wakeOn": "防息屏中",
+    "wakeOff": "厨房防息屏",
+    "wakeUnsupported": "此浏览器不支持屏幕防息屏。",
+    "wakeFailed": "无法启用防息屏，请检查省电设置。",
+    "clearChecks": "清除划记",
+    "checksCleared": "已清除备料划记",
+    "undo": "撤销",
+    "doneCount": "已备 {done}/{total}",
+    "scaleDialogTitle": "改成手边现有的量",
+    "scaleCurrentBase": "原配方基准：{qty}",
+    "scaleApply": "应用联动",
+    "scaleCancel": "取消",
+    "scaleInvalid": "请输入大于 0 的数字。",
+    "editorNewTitle": "新建食谱卡",
+    "editorEditTitle": "编辑食谱卡",
+    "fieldTitle": "食谱名称",
+    "fieldYield": "份量备注（选填）",
+    "fieldIngredients": "食材与基准数量",
+    "fieldSteps": "做法笔记（选填）",
+    "colName": "食材",
+    "colQty": "数量",
+    "colUnit": "单位",
+    "addRow": "新增一行食材",
+    "removeRow": "移除此行",
+    "importToggle": "从文本批量导入食材",
+    "importPlaceholder": "每行一项，例如：\n高筋面粉 300g\n温水 195ml\n盐 6g",
+    "importBtn": "解析并添加",
+    "importEmpty": "找不到可解析的食材。",
+    "saveCard": "保存食谱卡",
+    "duplicateCard": "另存一份",
+    "deleteCard": "删除食谱卡",
+    "deleteConfirm": "再按一次确认删除",
+    "needTitle": "请填写食谱名称。",
+    "needIngredient": "请至少填写一项食材。",
+    "emptyTitle": "目前没有食谱卡",
+    "emptyHint": "新建自己的配方，或恢复内置 3 张经典示例卡。",
+    "restoreBuiltins": "恢复 3 张示例卡",
+    "storageWarn": "本地数据格式异常，已安全恢复默认示例卡。",
+    "errorBanner": "发生未预期错误。你的食谱仍留在浏览器中。",
+    "reload": "重新加载",
+    "helpShareHint": "仅分享工具公开网址，不会带出你的自定义食谱。",
+    "helpScaleTitle": "基准等比换算。",
+    "helpScaleBody": "点一下卡上任意食材的克数或个数，改成手边实际有的量，整张食谱立即按同比例更新。按“重置 ×1”回到原配方。",
+    "helpCheckTitle": "划掉已备食材。",
+    "helpCheckBody": "点一下左侧圆框即可划掉已称好的食材；“清除划记”附带撤销按钮，误按也能恢复。",
+    "helpCardsTitle": "收藏多张本地卡。",
+    "helpCardsBody": "可自由新建、编辑、另存或批量粘贴文本导入食材。未修改的示例卡会随界面语言切换。",
+    "helpWakeTitle": "厨房防息屏提醒。",
+    "helpWakeBody": "采用浏览器标准 Screen Wake Lock（不使用无声音频）。部分设备或省电模式可能暂停或无法启用。",
+    "helpPrivacyTitle": "零上传隐私。",
+    "helpPrivacyBody": "所有食谱、倍数与划记仅储存在本地浏览器。可下载离线 HTML 永久带走使用。",
+    "uG": "g",
+    "uMl": "ml",
+    "uEgg": "个",
+    "uTsp": "小勺",
+    "uTbsp": "大勺",
+    "uPcs": "份",
+    "uPinch": "少许",
+    "rSouffleTitle": "日式舒芙蕾松饼",
+    "rSouffleYield": "2 份 · 内置示例",
+    "rSouffleSteps": "蛋黄蛋白分离。蛋黄加牛奶、低筋面粉与香草精拌匀；蛋白分次加糖打发至小弯钩。轻柔翻拌后，小火加盖滴少许水，每面煎约 4 分钟。",
+    "rSconesTitle": "经典原味司康",
+    "rSconesYield": "6 个 · 内置示例",
+    "rSconesSteps": "粉类拌匀，加入冷黄油丁搓成细屑。倒入牛奶轻拌并折叠压平两次，切出 6 片刷蛋液，200°C 烤 15–18 分钟。",
+    "rPizzaTitle": "基础手擀比萨面团",
+    "rPizzaYield": "2 片 · 内置示例",
+    "rPizzaSteps": "温水化开糖与酵母，拌入高筋面粉、盐与橄榄油揉约 8 分钟至光滑。发酵 60 分钟后分 2 球，擀开高温烘烤。",
+    "ingEgg": "鸡蛋",
+    "ingMilk": "牛奶",
+    "ingCakeFlour": "低筋面粉",
+    "ingApFlour": "中筋面粉",
+    "ingBreadFlour": "高筋面粉",
+    "ingSugar": "细砂糖",
+    "ingVanilla": "香草精",
+    "ingButter": "无盐黄油",
+    "ingBakingPowder": "泡打粉",
+    "ingSalt": "盐",
+    "ingWarmWater": "温水",
+    "ingYeast": "干酵母",
+    "ingOliveOil": "橄榄油"
+  },
+  "ja": {
+    "name": "日本語",
+    "appTitle": "レシピ倍率カード",
+    "appDesc": "厚紙レシピカード風のオフライン分量計算ツール。材料の数字をタップするだけで全体を自動換算。",
+    "pastTitle": "バージョン履歴",
+    "pastCurrent": "現在のバージョン",
+    "pastHint": "旧版は別のタブで開きます。自動更新はなく、設定は別に保存されます。現在の版には影響しません。HTML ファイルもダウンロードできます。",
+    "openPast": "開く",
+    "savePast": "ダウンロード",
+    "pastAll": "すべてのバージョンを表示",
+    "pastLoading": "読み込み中…",
+    "pastEmpty": "利用できる旧版はありません。",
+    "pastUnavailable": "接続を確認して履歴を開き直してください。",
+    "language": "言語",
+    "auto": "自動",
+    "help": "使い方",
+    "close": "閉じる",
+    "installApple": "Safari で「共有」→「ホーム画面に追加」→「追加」。",
+    "installAndroid": "Chrome で「⋮」をタップし、「インストール」または「ホーム画面に追加」を選んで画面の指示に従います。",
+    "download": "オフライン版 HTML を保存",
+    "browserUpdates": "ブラウザでは開くたびに更新を確認します。",
+    "updates": "インストール版は「更新を確認してインストール」を押したときだけ更新され、次回起動時に反映されます。",
+    "downloadHelp": "現在の版をオフライン用 HTML として保存します。インストール版は更新されません。更新後に再度ダウンロードしてください。",
+    "fixedVersion": "HTML ファイルはオンラインでも自動更新されません。新版を使うには再度ダウンロードしてください。",
+    "author": "TaiOne は「台湾」と響きが似ています。この小さなツールを気に入って、台湾のことも少し好きになってくれたらうれしいです。",
+    "feedback": "不具合報告・ご提案・リクエスト",
+    "moreApps": "TaiOne の他のアプリ ↗",
+    "clear": "クリア",
+    "checkUpdate": "更新を確認してインストール",
+    "checking": "確認中…",
+    "latest": "最新のバージョンです。",
+    "updated": "次回起動時に新しいバージョンが適用されます。",
+    "updateFailed": "更新できませんでした。接続を確認して再試行してください。",
+    "shareApp": "このツールを共有",
+    "copied": "コピーしました",
+    "copyFailed": "コピーできません。URL を選択してください。",
+    "newCard": "新規カード",
+    "editCard": "編集",
+    "copyRecipe": "レシピをコピー",
+    "recipeCopied": "換算レシピをコピーしました",
+    "resetScale": "×1 に戻す",
+    "anchorLabel": "基準",
+    "anchorHint": "{name} {qty} 基準",
+    "scaleBase": "元の分量",
+    "scaleHelp": "いずれかの分量をタップして手元の量に変えると全体が連動します。",
+    "stepsSummary": "作り方メモ",
+    "wakeOn": "スリープ防止中",
+    "wakeOff": "画面を点灯維持",
+    "wakeUnsupported": "このブラウザはスリープ防止に対応していません。",
+    "wakeFailed": "画面の点灯維持を開始できませんでした。",
+    "clearChecks": "チェック解除",
+    "checksCleared": "チェックを解除しました",
+    "undo": "元に戻す",
+    "doneCount": "準備 {done}/{total}",
+    "scaleDialogTitle": "手元にある量を入力",
+    "scaleCurrentBase": "元の分量: {qty}",
+    "scaleApply": "全体に適用",
+    "scaleCancel": "キャンセル",
+    "scaleInvalid": "0 より大きい数を入力してください。",
+    "editorNewTitle": "新規レシピカード",
+    "editorEditTitle": "レシピカードを編集",
+    "fieldTitle": "レシピ名",
+    "fieldYield": "分量メモ（任意）",
+    "fieldIngredients": "材料と基準分量",
+    "fieldSteps": "作り方メモ（任意）",
+    "colName": "材料",
+    "colQty": "分量",
+    "colUnit": "単位",
+    "addRow": "行を追加",
+    "removeRow": "行を削除",
+    "importToggle": "テキストから一括取り込み",
+    "importPlaceholder": "1行に1品、例：\n強力粉 300g\nぬるま湯 195ml\n塩 6g",
+    "importBtn": "解析して追加",
+    "importEmpty": "追加できる材料が見つかりません。",
+    "saveCard": "保存",
+    "duplicateCard": "複製",
+    "deleteCard": "カードを削除",
+    "deleteConfirm": "もう一度押して削除",
+    "needTitle": "レシピ名を入力してください。",
+    "needIngredient": "材料を 1 つ以上入力してください。",
+    "emptyTitle": "レシピカードがありません",
+    "emptyHint": "自分のレシピを作成するか、定番 3 枚を復元できます。",
+    "restoreBuiltins": "定番 3 枚を復元",
+    "storageWarn": "保存データを読み込めなかったため、初期カードを復元しました。",
+    "errorBanner": "予期しないエラーが発生しました。データはこの端末に残っています。",
+    "reload": "再読み込み",
+    "helpShareHint": "ツールの公開 URL のみ共有されます（自分のレシピは含まれません）。",
+    "helpScaleTitle": "基準連動の換算。",
+    "helpScaleBody": "材料の数字をタップして手元の量に変えると、他の材料も同じ比率で計算されます。「×1 に戻す」で元の分量へ戻せます。",
+    "helpCheckTitle": "準備チェック。",
+    "helpCheckBody": "左の丸をタップして計量済みの材料に取消線を引けます。一括解除後も元に戻せます。",
+    "helpCardsTitle": "端末内カード管理。",
+    "helpCardsBody": "作成・編集・複製・テキスト一括入力に対応。未編集の定番カードは言語に合わせて切り替わります。",
+    "helpWakeTitle": "画面点灯維持。",
+    "helpWakeBody": "標準の Screen Wake Lock のみを使用します（無音音声は使いません）。省電力モード等では無効になる場合があります。",
+    "helpPrivacyTitle": "アップロードなし。",
+    "helpPrivacyBody": "すべてのレシピと状態はこのブラウザ内にのみ保存されます。",
+    "uG": "g",
+    "uMl": "ml",
+    "uEgg": "個",
+    "uTsp": "小さじ",
+    "uTbsp": "大さじ",
+    "uPcs": "枚",
+    "uPinch": "少々",
+    "rSouffleTitle": "スフレパンケーキ",
+    "rSouffleYield": "2 人分 · 定番カード",
+    "rSouffleSteps": "卵黄に牛乳・薄力粉・バニラを混ぜ、卵白は砂糖とツノが立つまで泡立てる。さっくり合わせ、弱火で蓋をして片面4分ずつ焼く。",
+    "rSconesTitle": "プレーンスコーン",
+    "rSconesYield": "6 個 · 定番カード",
+    "rSconesSteps": "粉類を混ぜ、冷えたバターを細かくすり合わせる。牛乳を加えて2回折りたたみ、6等分して卵液を塗り200℃で15〜18分焼く。",
+    "rPizzaTitle": "基本のピザ生地",
+    "rPizzaYield": "2 枚 · 定番カード",
+    "rPizzaSteps": "ぬるま湯に砂糖とイーストを溶かし、強力粉・塩・オリーブ油と混ぜ8分こねる。60分発酵させ2分割し、高温で焼く。",
+    "ingEgg": "卵",
+    "ingMilk": "牛乳",
+    "ingCakeFlour": "薄力粉",
+    "ingApFlour": "中力粉",
+    "ingBreadFlour": "強力粉",
+    "ingSugar": "砂糖",
+    "ingVanilla": "バニラエッセンス",
+    "ingButter": "無塩バター",
+    "ingBakingPowder": "ベーキングパウダー",
+    "ingSalt": "塩",
+    "ingWarmWater": "ぬるま湯",
+    "ingYeast": "ドライイースト",
+    "ingOliveOil": "オリーブ油"
+  },
+  "ko": {
+    "name": "한국어",
+    "appTitle": "레시피 배율 카드",
+    "appDesc": "두꺼운 종이 레시피 카드 감성 오프라인 계량 계산기. 재료 수치를 눌러 전체 비율을 즉시 환산하세요.",
+    "pastTitle": "버전 기록",
+    "pastCurrent": "현재 버전",
+    "pastHint": "이전 버전은 새 탭에서 열리며 자동으로 업데이트되지 않습니다. 설정은 별도로 저장되며 현재 버전에는 영향을 주지 않습니다. HTML 파일도 받을 수 있습니다.",
+    "openPast": "열기",
+    "savePast": "다운로드",
+    "pastAll": "모든 버전 표시",
+    "pastLoading": "불러오는 중…",
+    "pastEmpty": "사용 가능한 이전 버전이 없습니다.",
+    "pastUnavailable": "인터넷 연결을 확인하고 버전 기록을 다시 여세요.",
+    "language": "언어",
+    "auto": "자동",
+    "help": "도움말",
+    "close": "닫기",
+    "installApple": "Safari에서 공유 → 홈 화면에 추가 → 추가를 탭하세요.",
+    "installAndroid": "Chrome에서 ⋮ 메뉴를 열고 설치 또는 홈 화면에 추가를 선택한 다음 화면 안내를 따르세요.",
+    "download": "오프라인 HTML 다운로드",
+    "browserUpdates": "브라우저에서는 열 때마다 업데이트를 확인합니다.",
+    "updates": "설치된 앱은 ‘업데이트 확인 및 설치’를 누를 때만 업데이트됩니다. 다음 실행부터 적용됩니다.",
+    "downloadHelp": "현재 버전을 오프라인 HTML로 저장합니다. 설치된 앱은 업데이트되지 않습니다. 업데이트 후 다시 다운로드하세요.",
+    "fixedVersion": "HTML 파일은 인터넷에 연결해도 자동으로 업데이트되지 않습니다. 새 버전은 다시 다운로드하세요.",
+    "author": "TaiOne은 대만의 영어 이름인 Taiwan과 발음이 비슷해요. 이 작은 도구들이 마음에 드셨다면 대만도 조금 더 좋아해 주시면 좋겠어요.",
+    "feedback": "문제 신고 / 제안 / 새 앱 요청",
+    "moreApps": "TaiOne의 다른 앱 보기 ↗",
+    "clear": "초기화",
+    "checkUpdate": "업데이트 확인 및 설치",
+    "checking": "확인 중…",
+    "latest": "최신 버전입니다.",
+    "updated": "새 버전은 다음에 열 때 적용됩니다.",
+    "updateFailed": "업데이트에 실패했습니다. 연결을 확인하고 다시 시도하세요.",
+    "shareApp": "이 도구 공유",
+    "copied": "복사됨",
+    "copyFailed": "복사할 수 없습니다. URL을 직접 선택하세요.",
+    "newCard": "새 카드",
+    "editCard": "편집",
+    "copyRecipe": "레시피 복사",
+    "recipeCopied": "환산된 레시피를 복사했습니다",
+    "resetScale": "×1 초기화",
+    "anchorLabel": "기준",
+    "anchorHint": "{name} {qty} 기준",
+    "scaleBase": "기본 비율",
+    "scaleHelp": "재료 양을 눌러 가진 양으로 바꾸면 전체가 비례 환산됩니다.",
+    "stepsSummary": "조리 메모",
+    "wakeOn": "화면 유지 중",
+    "wakeOff": "화면 꺼짐 방지",
+    "wakeUnsupported": "이 브라우저는 화면 꺼짐 방지를 지원하지 않습니다.",
+    "wakeFailed": "화면 유지를 켤 수 없습니다.",
+    "clearChecks": "체크 지우기",
+    "checksCleared": "체크를 지웠습니다",
+    "undo": "실행 취소",
+    "doneCount": "준비 {done}/{total}",
+    "scaleDialogTitle": "가진 양 입력",
+    "scaleCurrentBase": "원래 분량: {qty}",
+    "scaleApply": "비율 적용",
+    "scaleCancel": "취소",
+    "scaleInvalid": "0보다 큰 숫자를 입력하세요.",
+    "editorNewTitle": "새 레시피 카드",
+    "editorEditTitle": "레시피 카드 편집",
+    "fieldTitle": "레시피 이름",
+    "fieldYield": "분량 메모 (선택)",
+    "fieldIngredients": "재료 및 기준량",
+    "fieldSteps": "조리 메모 (선택)",
+    "colName": "재료",
+    "colQty": "수량",
+    "colUnit": "단위",
+    "addRow": "행 추가",
+    "removeRow": "행 삭제",
+    "importToggle": "텍스트로 재료 일괄 추가",
+    "importPlaceholder": "한 줄에 하나씩, 예:\n강력분 300g\n따뜻한 물 195ml\n소금 6g",
+    "importBtn": "분석 후 추가",
+    "importEmpty": "추가할 재료를 찾지 못했습니다.",
+    "saveCard": "저장",
+    "duplicateCard": "복제",
+    "deleteCard": "카드 삭제",
+    "deleteConfirm": "한 번 더 눌러 삭제",
+    "needTitle": "레시피 이름을 입력하세요.",
+    "needIngredient": "재료를 하나 이상 입력하세요.",
+    "emptyTitle": "레시피 카드가 없습니다",
+    "emptyHint": "새 카드를 만들거나 기본 예시 3장을 복원하세요.",
+    "restoreBuiltins": "예시 3장 복원",
+    "storageWarn": "저장 데이터를 읽을 수 없어 기본 카드를 복원했습니다.",
+    "errorBanner": "예상치 못한 오류가 발생했습니다. 데이터는 기기에 안전하게 남아 있습니다.",
+    "reload": "새로고침",
+    "helpShareHint": "도구 공개 주소만 공유되며 개인 레시피는 포함되지 않습니다.",
+    "helpScaleTitle": "기준 비례 환산.",
+    "helpScaleBody": "카드에서 아무 재료나 눌러 가진 양을 입력하면 모든 재료가 같은 비율로 바뀝니다. ×1 초기화로 원래 비율로 돌아갑니다.",
+    "helpCheckTitle": "준비 완료 표시.",
+    "helpCheckBody": "왼쪽 원을 눌러 계량한 재료에 줄을 그어 지울 수 있습니다. 체크 지우기 후 실행 취소도 가능합니다.",
+    "helpCardsTitle": "로컬 카드 저장.",
+    "helpCardsBody": "카드를 추가·편집·복제하거나 텍스트를 붙여 넣어 바로 등록할 수 있습니다.",
+    "helpWakeTitle": "화면 꺼짐 방지.",
+    "helpWakeBody": "표준 Screen Wake Lock API만 사용합니다(무음 오디오 미사용). 절전 모드에서는 동작하지 않을 수 있습니다.",
+    "helpPrivacyTitle": "업로드 없음.",
+    "helpPrivacyBody": "모든 레시피와 기록은 브라우저 내부에만 저장됩니다.",
+    "uG": "g",
+    "uMl": "ml",
+    "uEgg": "개",
+    "uTsp": "작은술",
+    "uTbsp": "큰술",
+    "uPcs": "개",
+    "uPinch": "약간",
+    "rSouffleTitle": "수플레 팬케이크",
+    "rSouffleYield": "2인분 · 기본 예시",
+    "rSouffleSteps": "노른자에 우유·박력분·바닐라를 섞고, 흰자는 설탕과 함께 단단하게 휘핑해 가볍게 섞어 약불 뚜껑 덮고 앞뒤 4분씩 굽습니다.",
+    "rSconesTitle": "클래식 플레인 스콘",
+    "rSconesYield": "6개 · 기본 예시",
+    "rSconesSteps": "가루류를 섞고 찬 버터를 잘게 부순 뒤 우유를 넣고 두 번 접어 6조각으로 잘라 계란물을 발라 200°C에서 15–18분 굽습니다.",
+    "rPizzaTitle": "기본 피자 도우",
+    "rPizzaYield": "2판 · 기본 예시",
+    "rPizzaSteps": "따뜻한 물에 설탕과 이스트를 풀어 강력분·소금·올리브유와 8분 반죽 후 60분 발효해 2등분하여 고온에 굽습니다.",
+    "ingEgg": "달걀",
+    "ingMilk": "우유",
+    "ingCakeFlour": "박력분",
+    "ingApFlour": "중력분",
+    "ingBreadFlour": "강력분",
+    "ingSugar": "설탕",
+    "ingVanilla": "바닐라 익스트랙",
+    "ingButter": "무염 버터",
+    "ingBakingPowder": "베이킹파우더",
+    "ingSalt": "소금",
+    "ingWarmWater": "따뜻한 물",
+    "ingYeast": "드라이 이스트",
+    "ingOliveOil": "올리브유"
+  },
+  "es": {
+    "name": "Español",
+    "appTitle": "Receta Escalable",
+    "appDesc": "Ficha de recetas sin conexión: toca cualquier ingrediente para recalcular toda la proporción al instante.",
+    "pastTitle": "Historial de versiones",
+    "pastCurrent": "Versión actual",
+    "pastHint": "Abre una versión fija en otra pestaña con ajustes independientes o descarga el archivo HTML. La versión actual no cambia.",
+    "openPast": "Abrir",
+    "savePast": "Descargar",
+    "pastAll": "Ver todas las versiones",
+    "pastLoading": "Cargando…",
+    "pastEmpty": "No hay versiones anteriores disponibles.",
+    "pastUnavailable": "Comprueba la conexión y vuelve a abrir el historial.",
+    "language": "Idioma",
+    "auto": "Automático",
+    "help": "Ayuda",
+    "close": "Cerrar",
+    "installApple": "En Safari, toca Compartir → Añadir a pantalla de inicio → Añadir.",
+    "installAndroid": "En Chrome, abre el menú ⋮, elige Instalar o Añadir a la pantalla de inicio y sigue las instrucciones.",
+    "download": "Descargar HTML sin conexión",
+    "browserUpdates": "El navegador busca actualizaciones al abrir la página.",
+    "updates": "Para actualizar la aplicación instalada, pulsa «Buscar e instalar actualizaciones». El cambio se aplicará al volver a abrirla.",
+    "downloadHelp": "Guarda la versión actual como HTML sin conexión. La descarga no actualiza la aplicación instalada. Vuelve a descargar el archivo tras actualizar.",
+    "fixedVersion": "El archivo HTML no se actualiza automáticamente, ni siquiera con conexión. Vuelve a descargarlo para obtener una versión nueva.",
+    "author": "TaiOne suena a Taiwán. Si te gustan estas pequeñas herramientas, espero que también le tomes un poco más de cariño a Taiwán.",
+    "feedback": "Reportar problema / sugerencia / idea",
+    "moreApps": "Más apps de TaiOne ↗",
+    "clear": "Borrar",
+    "checkUpdate": "Buscar e instalar actualizaciones",
+    "checking": "Buscando…",
+    "latest": "Ya tienes la última versión.",
+    "updated": "La actualización se aplicará la próxima vez que abras la aplicación.",
+    "updateFailed": "No se pudo actualizar. Comprueba la conexión y vuelve a intentarlo.",
+    "shareApp": "Compartir herramienta",
+    "copied": "Copiado",
+    "copyFailed": "No se pudo copiar. Selecciona la URL manualmente.",
+    "newCard": "Nueva ficha",
+    "editCard": "Editar",
+    "copyRecipe": "Copiar receta",
+    "recipeCopied": "Receta escalada copiada",
+    "resetScale": "Reiniciar ×1",
+    "anchorLabel": "Base",
+    "anchorHint": "Por {name} {qty}",
+    "scaleBase": "Receta base",
+    "scaleHelp": "Toca una cantidad para reescalar toda la ficha.",
+    "stepsSummary": "Notas de pasos",
+    "wakeOn": "Pantalla activa",
+    "wakeOff": "No apagar pantalla",
+    "wakeUnsupported": "Este navegador no permite mantener la pantalla activa.",
+    "wakeFailed": "No se pudo activar la pantalla fija.",
+    "clearChecks": "Limpiar marcas",
+    "checksCleared": "Marcas borradas",
+    "undo": "Deshacer",
+    "doneCount": "{done}/{total} listos",
+    "scaleDialogTitle": "Cantidad disponible",
+    "scaleCurrentBase": "Original: {qty}",
+    "scaleApply": "Reescalar",
+    "scaleCancel": "Cancelar",
+    "scaleInvalid": "Introduce un número mayor que 0.",
+    "editorNewTitle": "Nueva ficha de receta",
+    "editorEditTitle": "Editar ficha",
+    "fieldTitle": "Título",
+    "fieldYield": "Raciones (opcional)",
+    "fieldIngredients": "Ingredientes y cantidades base",
+    "fieldSteps": "Pasos (opcional)",
+    "colName": "Ingrediente",
+    "colQty": "Cant.",
+    "colUnit": "Unidad",
+    "addRow": "Añadir fila",
+    "removeRow": "Quitar fila",
+    "importToggle": "Pegar líneas de ingredientes",
+    "importPlaceholder": "Una por línea, ej.:\nHarina fuerza 300g\nAgua tibia 195ml\nSal 6g",
+    "importBtn": "Analizar y añadir",
+    "importEmpty": "No se encontraron ingredientes.",
+    "saveCard": "Guardar ficha",
+    "duplicateCard": "Duplicar",
+    "deleteCard": "Eliminar ficha",
+    "deleteConfirm": "Toca otra vez para borrar",
+    "needTitle": "Escribe un título.",
+    "needIngredient": "Añade al menos un ingrediente.",
+    "emptyTitle": "No hay fichas",
+    "emptyHint": "Crea tu ficha o restaura las 3 recetas de ejemplo.",
+    "restoreBuiltins": "Restaurar 3 ejemplos",
+    "storageWarn": "No se pudieron leer los datos. Se restauraron los ejemplos.",
+    "errorBanner": "Error inesperado. Tus datos siguen en este navegador.",
+    "reload": "Recargar",
+    "helpShareHint": "Solo comparte el enlace público, nunca tus recetas.",
+    "helpScaleTitle": "Escalado proporcional.",
+    "helpScaleBody": "Toca cualquier cantidad, escribe lo que tienes y toda la ficha se ajusta en la misma proporción.",
+    "helpCheckTitle": "Tachar ingredientes.",
+    "helpCheckBody": "Toca el círculo para marcar lo ya medido. Al limpiar marcas puedes deshacer.",
+    "helpCardsTitle": "Fichas locales.",
+    "helpCardsBody": "Crea, edita, duplica o pega listas. Las fichas base siguen el idioma elegido.",
+    "helpWakeTitle": "Pantalla en cocina.",
+    "helpWakeBody": "Usa Screen Wake Lock estándar sin audio silencioso. El ahorro de batería puede desactivarlo.",
+    "helpPrivacyTitle": "Sin subidas.",
+    "helpPrivacyBody": "Todo se guarda únicamente en este navegador.",
+    "uG": "g",
+    "uMl": "ml",
+    "uEgg": "uds.",
+    "uTsp": "cdta.",
+    "uTbsp": "cda.",
+    "uPcs": "pzas.",
+    "uPinch": "pizca",
+    "rSouffleTitle": "Tortitas Soufflé Japonesas",
+    "rSouffleYield": "2 raciones · Ejemplo",
+    "rSouffleSteps": "Mezcla yemas con leche, harina y vainilla. Monta claras con azúcar, integra suavemente y cocina tapado 4 min por lado a fuego bajo.",
+    "rSconesTitle": "Scones Clásicos",
+    "rSconesYield": "6 piezas · Ejemplo",
+    "rSconesSteps": "Integra mantequilla fría con los secos, añade leche, dobla dos veces, corta 6 discos, pinta con huevo y hornea a 200 °C 15–18 min.",
+    "rPizzaTitle": "Masa Básica de Pizza",
+    "rPizzaYield": "2 bases · Ejemplo",
+    "rPizzaSteps": "Disuelve azúcar y levadura en agua tibia, amasa con harina, sal y aceite 8 min. Fermenta 60 min, divide en 2 y hornea muy caliente.",
+    "ingEgg": "Huevos",
+    "ingMilk": "Leche",
+    "ingCakeFlour": "Harina fina",
+    "ingApFlour": "Harina común",
+    "ingBreadFlour": "Harina de fuerza",
+    "ingSugar": "Azúcar",
+    "ingVanilla": "Extracto de vainilla",
+    "ingButter": "Mantequilla sin sal",
+    "ingBakingPowder": "Polvo de hornear",
+    "ingSalt": "Sal",
+    "ingWarmWater": "Agua tibia",
+    "ingYeast": "Levadura seca",
+    "ingOliveOil": "Aceite de oliva"
+  },
+  "pt": {
+    "name": "Português",
+    "appTitle": "Receita em Escala",
+    "appDesc": "Cartões de receita offline: toque em qualquer ingrediente para recalcular tudo proporcionalmente.",
+    "pastTitle": "Histórico de versões",
+    "pastCurrent": "Versão atual",
+    "pastHint": "Abra uma versão fixa em outra aba com configurações separadas ou baixe o arquivo HTML. A versão atual não muda.",
+    "openPast": "Abrir",
+    "savePast": "Baixar",
+    "pastAll": "Ver todas as versões",
+    "pastLoading": "Carregando…",
+    "pastEmpty": "Não há versões anteriores disponíveis.",
+    "pastUnavailable": "Confira a conexão e abra o histórico novamente.",
+    "language": "Idioma",
+    "auto": "Automático",
+    "help": "Ajuda",
+    "close": "Fechar",
+    "installApple": "No Safari, toque em Compartilhar → Adicionar à Tela de Início → Adicionar.",
+    "installAndroid": "No Chrome, abra o menu ⋮, escolha Instalar ou Adicionar à tela inicial e siga as instruções.",
+    "download": "Baixar HTML para uso offline",
+    "browserUpdates": "O navegador procura atualizações ao abrir a página.",
+    "updates": "Para atualizar o aplicativo instalado, toque em “Verificar e instalar atualizações”. A nova versão será usada na próxima abertura.",
+    "downloadHelp": "Salva a versão atual como HTML offline. O download não atualiza o aplicativo instalado. Baixe o arquivo novamente após atualizar.",
+    "fixedVersion": "O arquivo HTML não se atualiza sozinho, mesmo com internet. Baixe-o novamente para obter uma versão mais recente.",
+    "author": "TaiOne soa como Taiwan. Se você gostar destas pequenas ferramentas, espero que goste um pouquinho mais de Taiwan também.",
+    "feedback": "Relatar problema / sugestão / ideia",
+    "moreApps": "Mais apps de TaiOne ↗",
+    "clear": "Limpar",
+    "checkUpdate": "Verificar e instalar atualizações",
+    "checking": "Verificando…",
+    "latest": "Você já tem a versão mais recente.",
+    "updated": "A nova versão será aplicada na próxima vez que abrir o app.",
+    "updateFailed": "Falha ao atualizar. Confira a conexão e tente novamente.",
+    "shareApp": "Compartilhar ferramenta",
+    "copied": "Copiado",
+    "copyFailed": "Cópia indisponível. Selecione o link manualmente.",
+    "newCard": "Novo cartão",
+    "editCard": "Editar",
+    "copyRecipe": "Copiar receita",
+    "recipeCopied": "Receita proporcional copiada",
+    "resetScale": "Resetar ×1",
+    "anchorLabel": "Base",
+    "anchorHint": "Por {name} {qty}",
+    "scaleBase": "Receita base",
+    "scaleHelp": "Toque em qualquer quantidade para recalcular todo o cartão.",
+    "stepsSummary": "Modo de preparo",
+    "wakeOn": "Tela ativa",
+    "wakeOff": "Manter tela ligada",
+    "wakeUnsupported": "Bloqueio de tela indisponível neste navegador.",
+    "wakeFailed": "Não foi possível manter a tela ligada.",
+    "clearChecks": "Limpar riscos",
+    "checksCleared": "Marcações limpas",
+    "undo": "Desfazer",
+    "doneCount": "{done}/{total} prontos",
+    "scaleDialogTitle": "Quanto você tem?",
+    "scaleCurrentBase": "Original: {qty}",
+    "scaleApply": "Aplicar escala",
+    "scaleCancel": "Cancelar",
+    "scaleInvalid": "Digite um número maior que 0.",
+    "editorNewTitle": "Novo cartão de receita",
+    "editorEditTitle": "Editar cartão",
+    "fieldTitle": "Título",
+    "fieldYield": "Rendimento (opcional)",
+    "fieldIngredients": "Ingredientes e medidas base",
+    "fieldSteps": "Preparo (opcional)",
+    "colName": "Ingrediente",
+    "colQty": "Qtd.",
+    "colUnit": "Unid.",
+    "addRow": "Adicionar linha",
+    "removeRow": "Remover linha",
+    "importToggle": "Colar lista de ingredientes",
+    "importPlaceholder": "Um por linha, ex.:\nFarinha forte 300g\nÁgua morna 195ml\nSal 6g",
+    "importBtn": "Analisar e adicionar",
+    "importEmpty": "Nenhum ingrediente encontrado.",
+    "saveCard": "Salvar cartão",
+    "duplicateCard": "Duplicar",
+    "deleteCard": "Excluir cartão",
+    "deleteConfirm": "Toque novamente para excluir",
+    "needTitle": "Informe um título.",
+    "needIngredient": "Adicione ao menos um ingrediente.",
+    "emptyTitle": "Nenhum cartão salvo",
+    "emptyHint": "Crie seu cartão ou restaure os 3 exemplos clássicos.",
+    "restoreBuiltins": "Restaurar 3 exemplos",
+    "storageWarn": "Dados corrompidos. Exemplos padrão restaurados.",
+    "errorBanner": "Erro inesperado. Seus dados continuam neste navegador.",
+    "reload": "Recarregar",
+    "helpShareHint": "Compartilha apenas o link público, nunca suas receitas.",
+    "helpScaleTitle": "Escala proporcional.",
+    "helpScaleBody": "Toque na medida de qualquer ingrediente, digite quanto tem e o restante recalcula junto.",
+    "helpCheckTitle": "Riscar preparo.",
+    "helpCheckBody": "Toque no círculo para riscar itens medidos. Ao limpar, você pode desfazer.",
+    "helpCardsTitle": "Cartões locais.",
+    "helpCardsBody": "Crie, edite, duplique ou cole listas inteiras de ingredientes.",
+    "helpWakeTitle": "Tela na cozinha.",
+    "helpWakeBody": "Usa Screen Wake Lock padrão sem áudio silencioso.",
+    "helpPrivacyTitle": "Zero envios.",
+    "helpPrivacyBody": "Tudo fica salvo apenas neste navegador.",
+    "uG": "g",
+    "uMl": "ml",
+    "uEgg": "un.",
+    "uTsp": "col. chá",
+    "uTbsp": "col. sopa",
+    "uPcs": "un.",
+    "uPinch": "pitada",
+    "rSouffleTitle": "Panquecas Suflê",
+    "rSouffleYield": "2 porções · Exemplo",
+    "rSouffleSteps": "Misture gemas, leite, farinha e baunilha. Bata claras com açúcar, incorpore delicadamente e asse tampado por 4 min cada lado.",
+    "rSconesTitle": "Scones Clássicos",
+    "rSconesYield": "6 un. · Exemplo",
+    "rSconesSteps": "Esfregue manteiga gelada nos secos, junte leite, dobre duas vezes, corte 6 discos, pincele ovo e asse a 200 °C por 15–18 min.",
+    "rPizzaTitle": "Massa Básica de Pizza",
+    "rPizzaYield": "2 discos · Exemplo",
+    "rPizzaSteps": "Dissolva fermento e açúcar em água morna, sove com farinha, sal e azeite por 8 min. Fermente 60 min e asse bem quente.",
+    "ingEgg": "Ovos",
+    "ingMilk": "Leite",
+    "ingCakeFlour": "Farinha fina",
+    "ingApFlour": "Farinha de trigo",
+    "ingBreadFlour": "Farinha forte",
+    "ingSugar": "Açúcar",
+    "ingVanilla": "Extrato de baunilha",
+    "ingButter": "Manteiga sem sal",
+    "ingBakingPowder": "Fermento químico",
+    "ingSalt": "Sal",
+    "ingWarmWater": "Água morna",
+    "ingYeast": "Fermento seco",
+    "ingOliveOil": "Azeite"
+  },
+  "fr": {
+    "name": "Français",
+    "appTitle": "Recette Proportionnelle",
+    "appDesc": "Fiche recette hors ligne : touchez un ingrédient pour tout recalculer proportionnellement.",
+    "pastTitle": "Historique des versions",
+    "pastCurrent": "Version actuelle",
+    "pastHint": "Ouvrez une version fixe dans un nouvel onglet avec ses propres réglages ou téléchargez le fichier HTML. La version actuelle reste inchangée.",
+    "openPast": "Ouvrir",
+    "savePast": "Télécharger",
+    "pastAll": "Voir toutes les versions",
+    "pastLoading": "Chargement…",
+    "pastEmpty": "Aucune version antérieure disponible.",
+    "pastUnavailable": "Vérifiez votre connexion et rouvrez l’historique.",
+    "language": "Langue",
+    "auto": "Automatique",
+    "help": "Aide",
+    "close": "Fermer",
+    "installApple": "Dans Safari, touchez Partager → Sur l’écran d’accueil → Ajouter.",
+    "installAndroid": "Dans Chrome, ouvrez le menu ⋮, choisissez Installer ou Ajouter à l’écran d’accueil, puis suivez les instructions.",
+    "download": "Télécharger le fichier HTML hors ligne",
+    "browserUpdates": "Le navigateur recherche les mises à jour à chaque ouverture.",
+    "updates": "Pour mettre à jour l’application installée, choisissez « Rechercher et installer les mises à jour ». La mise à jour prendra effet à la prochaine ouverture.",
+    "downloadHelp": "Enregistre la version actuelle en HTML hors ligne sans mettre à jour l’application installée. Téléchargez à nouveau le fichier après la mise à jour.",
+    "fixedVersion": "Le fichier HTML ne se met jamais à jour automatiquement, même en ligne. Téléchargez-le à nouveau pour obtenir une version plus récente.",
+    "author": "TaiOne se prononce presque comme Taïwan. Si ces petits outils vous plaisent, j’espère qu’ils vous feront aimer Taïwan un peu plus.",
+    "feedback": "Signaler un bug / suggestion / idée",
+    "moreApps": "Autres apps de TaiOne ↗",
+    "clear": "Effacer",
+    "checkUpdate": "Rechercher et installer les mises à jour",
+    "checking": "Vérification…",
+    "latest": "La version est à jour.",
+    "updated": "La mise à jour s’appliquera à la prochaine ouverture.",
+    "updateFailed": "Échec de la mise à jour. Vérifiez la connexion et réessayez.",
+    "shareApp": "Partager l’outil",
+    "copied": "Copié",
+    "copyFailed": "Copie impossible. Sélectionnez le lien.",
+    "newCard": "Nouvelle fiche",
+    "editCard": "Modifier",
+    "copyRecipe": "Copier la recette",
+    "recipeCopied": "Recette recalculée copiée",
+    "resetScale": "Réinit. ×1",
+    "anchorLabel": "Réf.",
+    "anchorHint": "Selon {name} {qty}",
+    "scaleBase": "Base d’origine",
+    "scaleHelp": "Touchez une quantité pour adapter toute la fiche.",
+    "stepsSummary": "Notes de préparation",
+    "wakeOn": "Écran actif",
+    "wakeOff": "Garder allumé",
+    "wakeUnsupported": "Maintien d’écran indisponible sur ce navigateur.",
+    "wakeFailed": "Impossible de garder l’écran allumé.",
+    "clearChecks": "Décocher tout",
+    "checksCleared": "Coches effacées",
+    "undo": "Annuler",
+    "doneCount": "{done}/{total} prêts",
+    "scaleDialogTitle": "Quantité disponible",
+    "scaleCurrentBase": "D’origine : {qty}",
+    "scaleApply": "Appliquer",
+    "scaleCancel": "Annuler",
+    "scaleInvalid": "Entrez un nombre supérieur à 0.",
+    "editorNewTitle": "Nouvelle fiche recette",
+    "editorEditTitle": "Modifier la fiche",
+    "fieldTitle": "Titre",
+    "fieldYield": "Portions (facultatif)",
+    "fieldIngredients": "Ingrédients et bases",
+    "fieldSteps": "Étapes (facultatif)",
+    "colName": "Ingrédient",
+    "colQty": "Qté",
+    "colUnit": "Unité",
+    "addRow": "Ajouter une ligne",
+    "removeRow": "Supprimer",
+    "importToggle": "Coller une liste",
+    "importPlaceholder": "Un par ligne, ex. :\nFarine T65 300g\nEau tiède 195ml\nSel 6g",
+    "importBtn": "Analyser",
+    "importEmpty": "Aucun ingrédient détecté.",
+    "saveCard": "Enregistrer",
+    "duplicateCard": "Dupliquer",
+    "deleteCard": "Supprimer la fiche",
+    "deleteConfirm": "Appuyer encore pour supprimer",
+    "needTitle": "Veuillez saisir un titre.",
+    "needIngredient": "Ajoutez au moins un ingrédient.",
+    "emptyTitle": "Aucune fiche",
+    "emptyHint": "Créez une fiche ou restaurez les 3 exemples.",
+    "restoreBuiltins": "Restaurer 3 exemples",
+    "storageWarn": "Données illisibles. Exemples restaurés.",
+    "errorBanner": "Erreur inattendue. Vos données restent locales.",
+    "reload": "Recharger",
+    "helpShareHint": "Partage uniquement le lien public, jamais vos fiches.",
+    "helpScaleTitle": "Calcul proportionnel.",
+    "helpScaleBody": "Touchez une quantité et indiquez ce que vous avez : toute la recette suit instantanément.",
+    "helpCheckTitle": "Barrer les préparations.",
+    "helpCheckBody": "Touchez le cercle à gauche pour barrer un ingrédient déjà pesé.",
+    "helpCardsTitle": "Fiches locales.",
+    "helpCardsBody": "Créez, modifiez, dupliquez ou importez des lignes d’ingrédients.",
+    "helpWakeTitle": "Écran en cuisine.",
+    "helpWakeBody": "Utilise l’API Screen Wake Lock standard, sans audio silencieux.",
+    "helpPrivacyTitle": "Zéro envoi.",
+    "helpPrivacyBody": "Toutes vos fiches restent dans ce navigateur.",
+    "uG": "g",
+    "uMl": "ml",
+    "uEgg": "œufs",
+    "uTsp": "c. à c.",
+    "uTbsp": "c. à s.",
+    "uPcs": "pcs",
+    "uPinch": "pincée",
+    "rSouffleTitle": "Pancakes Soufflés",
+    "rSouffleYield": "2 parts · Exemple",
+    "rSouffleSteps": "Mélangez jaunes, lait, farine et vanille. Montez les blancs avec le sucre, incorporez et cuisez à couvert 4 min par face.",
+    "rSconesTitle": "Scones Nature",
+    "rSconesYield": "6 pcs · Exemple",
+    "rSconesSteps": "Sablez le beurre froid avec les secs, ajoutez le lait, pliez deux fois, découpez 6 disques, dorez et cuisez à 200 °C 15–18 min.",
+    "rPizzaTitle": "Pâte à Pizza",
+    "rPizzaYield": "2 pâtes · Exemple",
+    "rPizzaSteps": "Délayez levure et sucre dans l’eau tiède, pétrissez avec farine, sel et huile 8 min. Laissez lever 60 min puis cuisez très chaud.",
+    "ingEgg": "Œufs",
+    "ingMilk": "Lait",
+    "ingCakeFlour": "Farine fluide",
+    "ingApFlour": "Farine T55",
+    "ingBreadFlour": "Farine forte",
+    "ingSugar": "Sucre",
+    "ingVanilla": "Extrait de vanille",
+    "ingButter": "Beurre doux",
+    "ingBakingPowder": "Levure chimique",
+    "ingSalt": "Sel",
+    "ingWarmWater": "Eau tiède",
+    "ingYeast": "Levure sèche",
+    "ingOliveOil": "Huile d’olive"
+  },
+  "de": {
+    "name": "Deutsch",
+    "appTitle": "Rezept-Skalierer",
+    "appDesc": "Offline-Rezeptkarte: Tippe auf eine Zutat, um sofort alle Mengen proportional umzurechnen.",
+    "pastTitle": "Versionsverlauf",
+    "pastCurrent": "Aktuelle Version",
+    "pastHint": "Öffne eine feste Version mit eigenen Einstellungen in einem neuen Tab oder lade die HTML-Datei herunter. Die aktuelle Version bleibt unverändert.",
+    "openPast": "Öffnen",
+    "savePast": "Herunterladen",
+    "pastAll": "Alle Versionen anzeigen",
+    "pastLoading": "Wird geladen…",
+    "pastEmpty": "Keine älteren Versionen verfügbar.",
+    "pastUnavailable": "Prüfe die Internetverbindung und öffne den Versionsverlauf erneut.",
+    "language": "Sprache",
+    "auto": "Automatisch",
+    "help": "Hilfe",
+    "close": "Schließen",
+    "installApple": "In Safari auf Teilen → Zum Home-Bildschirm → Hinzufügen tippen.",
+    "installAndroid": "Öffne in Chrome das Menü ⋮, wähle „Installieren“ oder „Zum Startbildschirm hinzufügen“ und folge den Anweisungen.",
+    "download": "HTML für die Offline-Nutzung laden",
+    "browserUpdates": "Der Browser sucht bei jedem Öffnen nach Updates.",
+    "updates": "Zum Aktualisieren der installierten App „Updates suchen und installieren“ wählen. Die neue Version wird beim nächsten Öffnen aktiv.",
+    "downloadHelp": "Speichert die aktuelle Version als Offline-HTML. Die installierte App bleibt unverändert. Nach einem Update die Datei erneut herunterladen.",
+    "fixedVersion": "Die HTML-Datei wird auch mit Internetverbindung nicht automatisch aktualisiert. Lade sie für eine neuere Version erneut herunter.",
+    "author": "TaiOne klingt wie Taiwan. Wenn dir diese kleinen Helfer gefallen, hoffe ich, dass dir auch Taiwan ein wenig mehr ans Herz wächst.",
+    "feedback": "Problem melden / Vorschlag / Wunsch",
+    "moreApps": "Weitere Apps von TaiOne ↗",
+    "clear": "Löschen",
+    "checkUpdate": "Updates suchen und installieren",
+    "checking": "Suche läuft…",
+    "latest": "Die Version ist aktuell.",
+    "updated": "Das Update wird beim nächsten Öffnen wirksam.",
+    "updateFailed": "Update fehlgeschlagen. Prüfe die Verbindung und versuche es erneut.",
+    "shareApp": "Werkzeug teilen",
+    "copied": "Kopiert",
+    "copyFailed": "Kopieren fehlgeschlagen. Link manuell wählen.",
+    "newCard": "Neue Karte",
+    "editCard": "Bearbeiten",
+    "copyRecipe": "Rezept kopieren",
+    "recipeCopied": "Umgerechnetes Rezept kopiert",
+    "resetScale": "×1 zurück",
+    "anchorLabel": "Anker",
+    "anchorHint": "Nach {name} {qty}",
+    "scaleBase": "Basisrezept",
+    "scaleHelp": "Tippe auf eine Menge, um alle Zutaten anzupassen.",
+    "stepsSummary": "Zubereitungshinweise",
+    "wakeOn": "Bildschirm aktiv",
+    "wakeOff": "Wach halten",
+    "wakeUnsupported": "Bildschirmsperre wird nicht unterstützt.",
+    "wakeFailed": "Bildschirm konnte nicht wach bleiben.",
+    "clearChecks": "Haken löschen",
+    "checksCleared": "Haken gelöscht",
+    "undo": "Rückgängig",
+    "doneCount": "{done}/{total} bereit",
+    "scaleDialogTitle": "Vorhandene Menge",
+    "scaleCurrentBase": "Originalmenge: {qty}",
+    "scaleApply": "Umrechnen",
+    "scaleCancel": "Abbrechen",
+    "scaleInvalid": "Bitte Zahl größer als 0 eingeben.",
+    "editorNewTitle": "Neue Rezeptkarte",
+    "editorEditTitle": "Rezeptkarte bearbeiten",
+    "fieldTitle": "Titel",
+    "fieldYield": "Portionen (optional)",
+    "fieldIngredients": "Zutaten & Basismengen",
+    "fieldSteps": "Zubereitung (optional)",
+    "colName": "Zutat",
+    "colQty": "Menge",
+    "colUnit": "Einheit",
+    "addRow": "Zeile hinzu",
+    "removeRow": "Entfernen",
+    "importToggle": "Zutatenzeilen einfügen",
+    "importPlaceholder": "Eine pro Zeile, z. B.:\nWeizenmehl 300g\nWarmes Wasser 195ml\nSalz 6g",
+    "importBtn": "Auslesen",
+    "importEmpty": "Keine Zutaten erkannt.",
+    "saveCard": "Speichern",
+    "duplicateCard": "Duplizieren",
+    "deleteCard": "Karte löschen",
+    "deleteConfirm": "Erneut tippen zum Löschen",
+    "needTitle": "Bitte einen Titel eingeben.",
+    "needIngredient": "Mindestens eine Zutat angeben.",
+    "emptyTitle": "Keine Rezeptkarten",
+    "emptyHint": "Eigene Karte anlegen oder 3 Beispiele wiederherstellen.",
+    "restoreBuiltins": "3 Beispiele laden",
+    "storageWarn": "Gespeicherte Daten defekt. Beispiele wiederhergestellt.",
+    "errorBanner": "Unerwarteter Fehler. Daten bleiben lokal erhalten.",
+    "reload": "Neu laden",
+    "helpShareHint": "Teilt nur den öffentlichen Link, nie deine Rezepte.",
+    "helpScaleTitle": "Proportionales Umrechnen.",
+    "helpScaleBody": "Tippe auf eine beliebige Zutat und trage deine Menge ein – alle anderen Werte passen sich sofort an.",
+    "helpCheckTitle": "Vorbereitung abhaken.",
+    "helpCheckBody": "Tippe auf den Kreis links, um abgewogene Zutaten durchzustreichen.",
+    "helpCardsTitle": "Lokale Karten.",
+    "helpCardsBody": "Karten lassen sich anlegen, bearbeiten, duplizieren oder per Text einfügen.",
+    "helpWakeTitle": "Küchen-Wachmodus.",
+    "helpWakeBody": "Nutzt Screen Wake Lock ohne stilles Audio. Energiesparen kann dies stoppen.",
+    "helpPrivacyTitle": "Keine Uploads.",
+    "helpPrivacyBody": "Alle Rezepte bleiben nur in diesem Browser.",
+    "uG": "g",
+    "uMl": "ml",
+    "uEgg": "Stk.",
+    "uTsp": "TL",
+    "uTbsp": "EL",
+    "uPcs": "Stk.",
+    "uPinch": "Prise",
+    "rSouffleTitle": "Soufflé-Pfannkuchen",
+    "rSouffleYield": "2 Portionen · Beispiel",
+    "rSouffleSteps": "Eigelb mit Milch, Mehl und Vanille verrühren. Eiweiß mit Zucker steif schlagen, unterheben und zugedeckt je 4 Min. braten.",
+    "rSconesTitle": "Klassische Scones",
+    "rSconesYield": "6 Stück · Beispiel",
+    "rSconesSteps": "Kalte Butter in Trockenzutaten krümeln, Milch unterheben, zweimal falten, ausstechen und bei 200 °C 15–18 Min. backen.",
+    "rPizzaTitle": "Basis-Pizzateig",
+    "rPizzaYield": "2 Böden · Beispiel",
+    "rPizzaSteps": "Hefe und Zucker in warmem Wasser lösen, mit Mehl, Salz und Öl 8 Min. kneten. 60 Min. gehen lassen und heiß backen.",
+    "ingEgg": "Eier",
+    "ingMilk": "Milch",
+    "ingCakeFlour": "Feines Mehl",
+    "ingApFlour": "Weizenmehl",
+    "ingBreadFlour": "Pizzamehl",
+    "ingSugar": "Zucker",
+    "ingVanilla": "Vanilleextrakt",
+    "ingButter": "Ungesalzene Butter",
+    "ingBakingPowder": "Backpulver",
+    "ingSalt": "Salz",
+    "ingWarmWater": "Warmes Wasser",
+    "ingYeast": "Trockenhefe",
+    "ingOliveOil": "Olivenöl"
+  },
+  "it": {
+    "name": "Italiano",
+    "appTitle": "Ricetta in Scala",
+    "appDesc": "Scheda ricette offline: tocca qualsiasi ingrediente per ricalcolare tutto in proporzione.",
+    "pastTitle": "Cronologia versioni",
+    "pastCurrent": "Versione attuale",
+    "pastHint": "Apri una versione fissa in una nuova scheda con impostazioni separate o scarica il file HTML. La versione attuale non cambia.",
+    "openPast": "Apri",
+    "savePast": "Scarica",
+    "pastAll": "Mostra tutte le versioni",
+    "pastLoading": "Caricamento…",
+    "pastEmpty": "Nessuna versione precedente disponibile.",
+    "pastUnavailable": "Controlla la connessione e riapri la cronologia.",
+    "language": "Lingua",
+    "auto": "Automatica",
+    "help": "Guida",
+    "close": "Chiudi",
+    "installApple": "In Safari tocca Condividi → Aggiungi alla schermata Home → Aggiungi.",
+    "installAndroid": "In Chrome, apri il menu ⋮, scegli Installa o Aggiungi a schermata Home e segui le istruzioni.",
+    "download": "Scarica HTML per l’uso offline",
+    "browserUpdates": "Il browser cerca aggiornamenti a ogni apertura.",
+    "updates": "Per aggiornare l’app installata, seleziona «Cerca e installa aggiornamenti». La nuova versione sarà attiva alla prossima apertura.",
+    "downloadHelp": "Salva la versione attuale come HTML offline senza aggiornare l’app installata. Scarica di nuovo il file dopo l’aggiornamento.",
+    "fixedVersion": "Il file HTML non si aggiorna da solo, nemmeno online. Scaricalo di nuovo per ottenere una versione più recente.",
+    "author": "TaiOne suona come Taiwan. Se questi piccoli strumenti ti piacciono, spero che ti facciano amare un po’ di più anche Taiwan.",
+    "feedback": "Segnala problema / suggerimento / idea",
+    "moreApps": "Altre app di TaiOne ↗",
+    "clear": "Azzera",
+    "checkUpdate": "Cerca e installa aggiornamenti",
+    "checking": "Verifica in corso…",
+    "latest": "Hai già la versione più recente.",
+    "updated": "L’aggiornamento sarà applicato alla prossima apertura.",
+    "updateFailed": "Aggiornamento non riuscito. Verifica la connessione e riprova.",
+    "shareApp": "Condividi strumento",
+    "copied": "Copiato",
+    "copyFailed": "Copia non riuscita. Seleziona l’URL.",
+    "newCard": "Nuova scheda",
+    "editCard": "Modifica",
+    "copyRecipe": "Copia ricetta",
+    "recipeCopied": "Ricetta ricalcolata copiata",
+    "resetScale": "Reset ×1",
+    "anchorLabel": "Base",
+    "anchorHint": "Da {name} {qty}",
+    "scaleBase": "Ricetta base",
+    "scaleHelp": "Tocca una dose per ricalcolare tutta la scheda.",
+    "stepsSummary": "Note di preparazione",
+    "wakeOn": "Schermo attivo",
+    "wakeOff": "Schermo sveglio",
+    "wakeUnsupported": "Blocco schermo non supportato.",
+    "wakeFailed": "Impossibile mantenere lo schermo attivo.",
+    "clearChecks": "Azzera segni",
+    "checksCleared": "Segni azzerati",
+    "undo": "Annulla",
+    "doneCount": "{done}/{total} pronti",
+    "scaleDialogTitle": "Dose disponibile",
+    "scaleCurrentBase": "Originale: {qty}",
+    "scaleApply": "Ricalcola",
+    "scaleCancel": "Annulla",
+    "scaleInvalid": "Inserisci un numero maggiore di 0.",
+    "editorNewTitle": "Nuova scheda ricetta",
+    "editorEditTitle": "Modifica scheda",
+    "fieldTitle": "Titolo",
+    "fieldYield": "Porzioni (opzionale)",
+    "fieldIngredients": "Ingredienti e dosi base",
+    "fieldSteps": "Passaggi (opzionale)",
+    "colName": "Ingrediente",
+    "colQty": "Qtà",
+    "colUnit": "Unità",
+    "addRow": "Aggiungi riga",
+    "removeRow": "Rimuovi",
+    "importToggle": "Incolla righe ingredienti",
+    "importPlaceholder": "Uno per riga, es.:\nFarina forte 300g\nAcqua tiepida 195ml\nSale 6g",
+    "importBtn": "Analizza",
+    "importEmpty": "Nessun ingrediente trovato.",
+    "saveCard": "Salva scheda",
+    "duplicateCard": "Duplica",
+    "deleteCard": "Elimina scheda",
+    "deleteConfirm": "Tocca ancora per eliminare",
+    "needTitle": "Inserisci un titolo.",
+    "needIngredient": "Aggiungi almeno un ingrediente.",
+    "emptyTitle": "Nessuna scheda",
+    "emptyHint": "Crea la tua scheda o ripristina i 3 esempi.",
+    "restoreBuiltins": "Ripristina 3 esempi",
+    "storageWarn": "Dati illeggibili. Esempi ripristinati.",
+    "errorBanner": "Errore imprevisto. I dati restano locali.",
+    "reload": "Ricarica",
+    "helpShareHint": "Condivide solo il link pubblico, mai le ricette.",
+    "helpScaleTitle": "Scala proporzionale.",
+    "helpScaleBody": "Tocca una dose e inserisci ciò che hai: tutti gli ingredienti si adeguano.",
+    "helpCheckTitle": "Barra gli ingredienti.",
+    "helpCheckBody": "Tocca il cerchio a sinistra per segnare ciò che è già pronto.",
+    "helpCardsTitle": "Schede locali.",
+    "helpCardsBody": "Crea, modifica, duplica o incolla liste di ingredienti.",
+    "helpWakeTitle": "Schermo in cucina.",
+    "helpWakeBody": "Usa Screen Wake Lock standard senza audio silenzioso.",
+    "helpPrivacyTitle": "Zero invii.",
+    "helpPrivacyBody": "Tutto resta salvato solo in questo browser.",
+    "uG": "g",
+    "uMl": "ml",
+    "uEgg": "uova",
+    "uTsp": "cucchiaini",
+    "uTbsp": "cucchiai",
+    "uPcs": "pz",
+    "uPinch": "pizzico",
+    "rSouffleTitle": "Pancake Soufflé",
+    "rSouffleYield": "2 porzioni · Esempio",
+    "rSouffleSteps": "Mescola tuorli, latte, farina e vaniglia. Monta albumi e zucchero, incorpora e cuoci coperto 4 min per lato.",
+    "rSconesTitle": "Scones Classici",
+    "rSconesYield": "6 pezzi · Esempio",
+    "rSconesSteps": "Lavora burro freddo con gli ingredienti secchi, unisci latte, piega due volte, ritaglia 6 dischi e cuoci a 200 °C 15–18 min.",
+    "rPizzaTitle": "Impasto Pizza Base",
+    "rPizzaYield": "2 pizze · Esempio",
+    "rPizzaSteps": "Sciogli lievito e zucchero in acqua tiepida, impasta con farina, sale e olio 8 min. Lievita 60 min e cuoci caldo.",
+    "ingEgg": "Uova",
+    "ingMilk": "Latte",
+    "ingCakeFlour": "Farina debole",
+    "ingApFlour": "Farina 00",
+    "ingBreadFlour": "Farina forte",
+    "ingSugar": "Zucchero",
+    "ingVanilla": "Estratto di vaniglia",
+    "ingButter": "Burro non salato",
+    "ingBakingPowder": "Lievito per dolci",
+    "ingSalt": "Sale",
+    "ingWarmWater": "Acqua tiepida",
+    "ingYeast": "Lievito secco",
+    "ingOliveOil": "Olio d’oliva"
+  },
+  "ru": {
+    "name": "Русский",
+    "appTitle": "Карта рецептов",
+    "appDesc": "Офлайн-калькулятор рецептов: нажмите на любой ингредиент для пересчета пропорций.",
+    "pastTitle": "История версий",
+    "pastCurrent": "Текущая версия",
+    "pastHint": "Откройте версию без автообновлений в новой вкладке с отдельными настройками или скачайте HTML-файл. Текущая версия не изменится.",
+    "openPast": "Открыть",
+    "savePast": "Скачать",
+    "pastAll": "Все версии",
+    "pastLoading": "Загрузка…",
+    "pastEmpty": "Нет доступных предыдущих версий.",
+    "pastUnavailable": "Проверьте подключение и снова откройте историю версий.",
+    "language": "Язык",
+    "auto": "Автоматически",
+    "help": "Справка",
+    "close": "Закрыть",
+    "installApple": "В Safari нажмите «Поделиться» → «На экран Домой» → «Добавить».",
+    "installAndroid": "В Chrome откройте меню ⋮, выберите «Установить» или «Добавить на главный экран» и следуйте инструкциям.",
+    "download": "Скачать HTML для работы офлайн",
+    "browserUpdates": "При каждом открытии браузер проверяет обновления.",
+    "updates": "Чтобы обновить установленное приложение, нажмите «Проверить и установить обновления». Новая версия откроется при следующем запуске.",
+    "downloadHelp": "Сохраните текущую версию в автономный HTML-файл. Скачивание не обновляет установленное приложение. После обновления скачайте файл снова.",
+    "fixedVersion": "HTML-файл не обновляется автоматически даже при подключении к интернету. Чтобы получить новую версию, скачайте файл ещё раз.",
+    "author": "TaiOne созвучно слову «Тайвань». Надеюсь, если вам понравятся эти маленькие инструменты, Тайвань тоже станет вам чуточку ближе.",
+    "feedback": "Сообщить о проблеме / идея / пожелание",
+    "moreApps": "Другие приложения TaiOne ↗",
+    "clear": "Сброс",
+    "checkUpdate": "Проверить и установить обновления",
+    "checking": "Проверка…",
+    "latest": "У вас последняя версия.",
+    "updated": "Новая версия будет доступна при следующем запуске.",
+    "updateFailed": "Не удалось обновить. Проверьте подключение и повторите попытку.",
+    "shareApp": "Поделиться ссылкой",
+    "copied": "Скопировано",
+    "copyFailed": "Не удалось скопировать.",
+    "newCard": "Новая карта",
+    "editCard": "Изменить",
+    "copyRecipe": "Копировать рецепт",
+    "recipeCopied": "Рецепт скопирован",
+    "resetScale": "Сброс ×1",
+    "anchorLabel": "База",
+    "anchorHint": "По {name} {qty}",
+    "scaleBase": "Исходный рецепт",
+    "scaleHelp": "Нажмите на вес ингредиента для пересчета всей карты.",
+    "stepsSummary": "Заметки по шагам",
+    "wakeOn": "Экран активен",
+    "wakeOff": "Не гасить экран",
+    "wakeUnsupported": "Блокировка сна не поддерживается.",
+    "wakeFailed": "Не удалось удержать экран.",
+    "clearChecks": "Снять отметки",
+    "checksCleared": "Отметки сняты",
+    "undo": "Отмена",
+    "doneCount": "Готово {done}/{total}",
+    "scaleDialogTitle": "Сколько у вас есть",
+    "scaleCurrentBase": "Оригинал: {qty}",
+    "scaleApply": "Пересчитать",
+    "scaleCancel": "Отмена",
+    "scaleInvalid": "Введите число больше 0.",
+    "editorNewTitle": "Новая карта рецепта",
+    "editorEditTitle": "Редактировать карту",
+    "fieldTitle": "Название",
+    "fieldYield": "Выход (необязательно)",
+    "fieldIngredients": "Ингредиенты и база",
+    "fieldSteps": "Приготовление (необязательно)",
+    "colName": "Ингредиент",
+    "colQty": "Кол-во",
+    "colUnit": "Ед.",
+    "addRow": "Добавить строку",
+    "removeRow": "Удалить",
+    "importToggle": "Вставить список",
+    "importPlaceholder": "По одному на строку:\nМука 300г\nВода 195мл\nСоль 6г",
+    "importBtn": "Разобрать",
+    "importEmpty": "Ингредиенты не найдены.",
+    "saveCard": "Сохранить",
+    "duplicateCard": "Дублировать",
+    "deleteCard": "Удалить карту",
+    "deleteConfirm": "Нажмите еще раз для удаления",
+    "needTitle": "Введите название.",
+    "needIngredient": "Добавьте хотя бы один ингредиент.",
+    "emptyTitle": "Нет карт рецептов",
+    "emptyHint": "Создайте свою карту или верните 3 примера.",
+    "restoreBuiltins": "Вернуть 3 примера",
+    "storageWarn": "Ошибка чтения данных. Восстановлены примеры.",
+    "errorBanner": "Непредвиденная ошибка. Данные остались локально.",
+    "reload": "Обновить",
+    "helpShareHint": "Передается только ссылка на инструмент.",
+    "helpScaleTitle": "Пересчет по базе.",
+    "helpScaleBody": "Нажмите на любой вес, укажите наличие — остальное пересчитается автоматически.",
+    "helpCheckTitle": "Зачеркивание.",
+    "helpCheckBody": "Отмечайте подготовленные продукты кружком слева.",
+    "helpCardsTitle": "Локальные карты.",
+    "helpCardsBody": "Создавайте, редактируйте и копируйте свои рецепты.",
+    "helpWakeTitle": "Экран на кухне.",
+    "helpWakeBody": "Использует Screen Wake Lock без бесшумного аудио.",
+    "helpPrivacyTitle": "Без отправки.",
+    "helpPrivacyBody": "Все данные хранятся только в этом браузере.",
+    "uG": "г",
+    "uMl": "мл",
+    "uEgg": "шт.",
+    "uTsp": "ч. л.",
+    "uTbsp": "ст. л.",
+    "uPcs": "шт.",
+    "uPinch": "щеп.",
+    "rSouffleTitle": "Панкейки суфле",
+    "rSouffleYield": "2 порции · Пример",
+    "rSouffleSteps": "Смешайте желтки с молоком, мукой и ванилью. Взбейте белки с сахаром, соедините и жарьте под крышкой по 4 мин.",
+    "rSconesTitle": "Классические сконы",
+    "rSconesYield": "6 шт. · Пример",
+    "rSconesSteps": "Разотрите масло с мукой, добавьте молоко, сложите вдвое, нарежьте и выпекайте при 200 °C 15–18 мин.",
+    "rPizzaTitle": "Тесто для пиццы",
+    "rPizzaYield": "2 основы · Пример",
+    "rPizzaSteps": "Растворите дрожжи и сахар в теплой воде, замесите с мукой, солью и маслом 8 мин. Подъем 60 мин, выпечка на максимуме.",
+    "ingEgg": "Яйца",
+    "ingMilk": "Молоко",
+    "ingCakeFlour": "Слабая мука",
+    "ingApFlour": "Мука",
+    "ingBreadFlour": "Хлебная мука",
+    "ingSugar": "Сахар",
+    "ingVanilla": "Ванильный экстракт",
+    "ingButter": "Сливочное масло",
+    "ingBakingPowder": "Разрыхлитель",
+    "ingSalt": "Соль",
+    "ingWarmWater": "Теплая вода",
+    "ingYeast": "Сухие дрожжи",
+    "ingOliveOil": "Оливковое масло"
+  },
+  "tr": {
+    "name": "Türkçe",
+    "appTitle": "Tarif Ölçekleyici",
+    "appDesc": "Çevrimdışı tarif kartı: elinizdeki miktarı girin, tüm malzemeler anında orantılı hesaplanır.",
+    "pastTitle": "Sürüm geçmişi",
+    "pastCurrent": "Geçerli sürüm",
+    "pastHint": "Ayarları ayrı tutulan sabit bir sürümü yeni sekmede açın veya HTML dosyasını indirin. Geçerli sürüm değişmez.",
+    "openPast": "Aç",
+    "savePast": "İndir",
+    "pastAll": "Tüm sürümleri göster",
+    "pastLoading": "Yükleniyor…",
+    "pastEmpty": "Önceki sürüm yok.",
+    "pastUnavailable": "Bağlantıyı kontrol edip sürüm geçmişini yeniden açın.",
+    "language": "Dil",
+    "auto": "Otomatik",
+    "help": "Yardım",
+    "close": "Kapat",
+    "installApple": "Safari’de Paylaş → Ana Ekrana Ekle → Ekle seçeneklerine dokunun.",
+    "installAndroid": "Chrome’da ⋮ menüsünü açın, Yükle veya Ana ekrana ekle seçeneğine dokunun ve talimatları izleyin.",
+    "download": "Çevrimdışı HTML dosyasını indir",
+    "browserUpdates": "Tarayıcı her açılışta güncellemeleri denetler.",
+    "updates": "Yüklü uygulamayı güncellemek için “Güncellemeleri denetle ve yükle” seçeneğine dokunun. Yeni sürüm bir sonraki açılışta etkinleşir.",
+    "downloadHelp": "Geçerli sürümü çevrimdışı HTML olarak kaydeder. Yüklü uygulama güncellenmez. Güncellemeden sonra dosyayı yeniden indirin.",
+    "fixedVersion": "HTML dosyası internete bağlıyken bile otomatik olarak güncellenmez. Yeni sürüm için dosyayı yeniden indirin.",
+    "author": "TaiOne, Tayvan gibi okunuyor. Umarım bu küçük araçları beğenir ve Tayvan’ı da biraz daha seversiniz.",
+    "feedback": "Sorun bildir / öneri / yeni uygulama isteği",
+    "moreApps": "TaiOne’ın diğer uygulamaları ↗",
+    "clear": "Sıfırla",
+    "checkUpdate": "Güncellemeleri denetle ve yükle",
+    "checking": "Kontrol ediliyor…",
+    "latest": "Sürüm güncel.",
+    "updated": "Güncelleme bir sonraki açılışta uygulanacak.",
+    "updateFailed": "Güncelleme başarısız. Bağlantıyı kontrol edip tekrar deneyin.",
+    "shareApp": "Aracı paylaş",
+    "copied": "Kopyalandı",
+    "copyFailed": "Kopyalanamadı.",
+    "newCard": "Yeni kart",
+    "editCard": "Düzenle",
+    "copyRecipe": "Tarifi kopyala",
+    "recipeCopied": "Ölçekli tarif kopyalandı",
+    "resetScale": "×1 Sıfırla",
+    "anchorLabel": "Baz",
+    "anchorHint": "{name} {qty} baz",
+    "scaleBase": "Asıl tarif",
+    "scaleHelp": "Tüm kartı ölçeklemek için bir miktara dokunun.",
+    "stepsSummary": "Hazırlık notları",
+    "wakeOn": "Ekran açık",
+    "wakeOff": "Ekranı açık tut",
+    "wakeUnsupported": "Bu tarayıcı desteklemiyor.",
+    "wakeFailed": "Ekran açık tutulamadı.",
+    "clearChecks": "İşaretleri sil",
+    "checksCleared": "İşaretler silindi",
+    "undo": "Geri al",
+    "doneCount": "{done}/{total} hazır",
+    "scaleDialogTitle": "Elinizdeki miktar",
+    "scaleCurrentBase": "Orijinal: {qty}",
+    "scaleApply": "Uygula",
+    "scaleCancel": "İptal",
+    "scaleInvalid": "0’dan büyük bir sayı girin.",
+    "editorNewTitle": "Yeni tarif kartı",
+    "editorEditTitle": "Kartı düzenle",
+    "fieldTitle": "Başlık",
+    "fieldYield": "Porsiyon (opsiyonel)",
+    "fieldIngredients": "Malzemeler ve temel miktar",
+    "fieldSteps": "Adımlar (opsiyonel)",
+    "colName": "Malzeme",
+    "colQty": "Miktar",
+    "colUnit": "Birim",
+    "addRow": "Satır ekle",
+    "removeRow": "Kaldır",
+    "importToggle": "Satırları yapıştır",
+    "importPlaceholder": "Her satırda bir malzeme:\nUn 300g\nIlık su 195ml\nTuz 6g",
+    "importBtn": "Ayrıştır",
+    "importEmpty": "Malzeme bulunamadı.",
+    "saveCard": "Kaydet",
+    "duplicateCard": "Çoğalt",
+    "deleteCard": "Kartı sil",
+    "deleteConfirm": "Silmek için tekrar dokun",
+    "needTitle": "Başlık girin.",
+    "needIngredient": "En az bir malzeme ekleyin.",
+    "emptyTitle": "Kart yok",
+    "emptyHint": "Kart ekleyin veya 3 örneği geri yükleyin.",
+    "restoreBuiltins": "3 örneği yükle",
+    "storageWarn": "Veri okunamadı. Örnekler yüklendi.",
+    "errorBanner": "Beklenmeyen hata. Verileriniz cihazda kaldı.",
+    "reload": "Yenile",
+    "helpShareHint": "Yalnızca genel bağlantıyı paylaşır.",
+    "helpScaleTitle": "Orantılı ölçekleme.",
+    "helpScaleBody": "Bir malzemeye dokunun ve mevcut miktarı yazın; tüm değerler otomatik uyarlanır.",
+    "helpCheckTitle": "Hazırlık işaretleme.",
+    "helpCheckBody": "Ölçülen malzemeleri çizmek için soldaki daireye dokunun.",
+    "helpCardsTitle": "Yerel kartlar.",
+    "helpCardsBody": "Kendi tariflerinizi kaydedin, düzenleyin veya çoğaltın.",
+    "helpWakeTitle": "Mutfakta ekran açık.",
+    "helpWakeBody": "Sessiz ses kullanmadan standart Screen Wake Lock kullanır.",
+    "helpPrivacyTitle": "Yükleme yok.",
+    "helpPrivacyBody": "Tüm tarifler yalnızca bu tarayıcıda saklanır.",
+    "uG": "g",
+    "uMl": "ml",
+    "uEgg": "adet",
+    "uTsp": "ç.k.",
+    "uTbsp": "y.k.",
+    "uPcs": "adet",
+    "uPinch": "tutam",
+    "rSouffleTitle": "Sufle Pankek",
+    "rSouffleYield": "2 kişilik · Örnek",
+    "rSouffleSteps": "Sarıları süt, un ve vanilyayla çırpın. Akları şekerle kabartıp nazikçe karıştırın, kısık ateşte kapaklı 4 dk pişirin.",
+    "rSconesTitle": "Klasik Scone",
+    "rSconesYield": "6 adet · Örnek",
+    "rSconesSteps": "Soğuk tereyağını unla ufalayın, sütü ekleyip iki kez katlayın, kesin ve 200 °C’de 15–18 dk pişirin.",
+    "rPizzaTitle": "Temel Pizza Hamuru",
+    "rPizzaYield": "2 taban · Örnek",
+    "rPizzaSteps": "Maya ve şekeri ılık suda çözün, un, tuz ve yağla 8 dk yoğurun. 60 dk mayalayıp yüksek ısıda pişirin.",
+    "ingEgg": "Yumurta",
+    "ingMilk": "Süt",
+    "ingCakeFlour": "Kek unu",
+    "ingApFlour": "Un",
+    "ingBreadFlour": "Ekmeklik un",
+    "ingSugar": "Şeker",
+    "ingVanilla": "Vanilya özütü",
+    "ingButter": "Tuzsuz tereyağı",
+    "ingBakingPowder": "Kabartma tozu",
+    "ingSalt": "Tuz",
+    "ingWarmWater": "Ilık su",
+    "ingYeast": "Kuru maya",
+    "ingOliveOil": "Zeytinyağı"
+  },
+  "ar": {
+    "name": "العربية",
+    "appTitle": "بطاقة تحجيم الوصفات",
+    "appDesc": "بطاقة وصفات دون اتصال: اضغط على أي مكوّن لإعادة حساب كل المقادير بالتناسب.",
+    "pastTitle": "سجل الإصدارات",
+    "pastCurrent": "الإصدار الحالي",
+    "pastHint": "افتح إصدارًا ثابتًا بإعدادات مستقلة في علامة تبويب جديدة أو نزّل ملف HTML. لن يتغير الإصدار الحالي.",
+    "openPast": "فتح",
+    "savePast": "تنزيل",
+    "pastAll": "عرض كل الإصدارات",
+    "pastLoading": "جارٍ التحميل…",
+    "pastEmpty": "لا توجد إصدارات سابقة متاحة.",
+    "pastUnavailable": "تحقق من الاتصال بالإنترنت وافتح سجل الإصدارات مجددًا.",
+    "language": "اللغة",
+    "auto": "تلقائي",
+    "help": "المساعدة",
+    "close": "إغلاق",
+    "installApple": "في Safari اختر مشاركة ← إضافة إلى الشاشة الرئيسية ← إضافة.",
+    "installAndroid": "في Chrome، افتح قائمة ⋮ واختر «تثبيت» أو «إضافة إلى الشاشة الرئيسية»، ثم اتبع التعليمات.",
+    "download": "تنزيل ملف HTML للعمل دون اتصال",
+    "browserUpdates": "يتحقق المتصفح من التحديثات عند كل فتح.",
+    "updates": "لتحديث التطبيق المثبّت، اختر «التحقق من التحديثات وتثبيتها». يسري التحديث عند فتح التطبيق مجددًا.",
+    "downloadHelp": "احفظ الإصدار الحالي كملف HTML للاستخدام دون اتصال. لا يؤدي التنزيل إلى تحديث التطبيق المثبّت. نزّل الملف مجددًا بعد التحديث.",
+    "fixedVersion": "لا يتحدّث ملف HTML تلقائيًا حتى عند الاتصال بالإنترنت. نزّله مرة أخرى للحصول على إصدار أحدث.",
+    "author": "يُشبه نطق TaiOne اسم تايوان. إذا أعجبتك هذه الأدوات الصغيرة، فأتمنى أن تحبّ تايوان أكثر قليلًا أيضًا.",
+    "feedback": "الإبلاغ عن مشكلة / اقتراح / أمنية",
+    "moreApps": "تطبيقات TaiOne الأخرى ↗",
+    "clear": "مسح",
+    "checkUpdate": "التحقق من التحديثات وتثبيتها",
+    "checking": "جارٍ التحقّق…",
+    "latest": "لديك أحدث إصدار.",
+    "updated": "سيُطبَّق التحديث عند فتح التطبيق في المرة القادمة.",
+    "updateFailed": "تعذّر التحديث. تحقّق من الاتصال وحاول مجددًا.",
+    "shareApp": "مشاركة الأداة",
+    "copied": "تم النسخ",
+    "copyFailed": "تعذر النسخ.",
+    "newCard": "بطاقة جديدة",
+    "editCard": "تعديل",
+    "copyRecipe": "نسخ الوصفة",
+    "recipeCopied": "تم نسخ الوصفة المحسوبة",
+    "resetScale": "إعادة ×1",
+    "anchorLabel": "الأساس",
+    "anchorHint": "وفق {name} {qty}",
+    "scaleBase": "المقدار الأصلي",
+    "scaleHelp": "اضغط على أي مقدار لتعديل البطاقة كلها.",
+    "stepsSummary": "ملاحظات التحضير",
+    "wakeOn": "الشاشة مضاءة",
+    "wakeOff": "إبقاء الشاشة",
+    "wakeUnsupported": "المتصفح لا يدعم إبقاء الشاشة.",
+    "wakeFailed": "تعذر إبقاء الشاشة مضاءة.",
+    "clearChecks": "مسح العلامات",
+    "checksCleared": "تم مسح العلامات",
+    "undo": "تراجع",
+    "doneCount": "جاهز {done}/{total}",
+    "scaleDialogTitle": "الكمية المتوفرة",
+    "scaleCurrentBase": "الأصل: {qty}",
+    "scaleApply": "تطبيق النسبة",
+    "scaleCancel": "إلغاء",
+    "scaleInvalid": "أدخل رقمًا أكبر من 0.",
+    "editorNewTitle": "بطاقة وصفة جديدة",
+    "editorEditTitle": "تعديل البطاقة",
+    "fieldTitle": "العنوان",
+    "fieldYield": "الكمية (اختياري)",
+    "fieldIngredients": "المكونات والمقادير الأصلية",
+    "fieldSteps": "الخطوات (اختياري)",
+    "colName": "المكوّن",
+    "colQty": "الكمية",
+    "colUnit": "الوحدة",
+    "addRow": "إضافة سطر",
+    "removeRow": "حذف",
+    "importToggle": "لصق قائمة المكونات",
+    "importPlaceholder": "مكوّن في كل سطر:\nدقيق 300g\nماء دافئ 195ml\nملح 6g",
+    "importBtn": "تحليل",
+    "importEmpty": "لم يتم العثور على مكونات.",
+    "saveCard": "حفظ البطاقة",
+    "duplicateCard": "نسخ",
+    "deleteCard": "حذف البطاقة",
+    "deleteConfirm": "اضغط مجددًا للحذف",
+    "needTitle": "أدخل عنوان البطاقة.",
+    "needIngredient": "أضف مكوّنًا واحدًا على الأقل.",
+    "emptyTitle": "لا توجد بطاقات",
+    "emptyHint": "أنشئ بطاقتك أو استعد الأمثلة الثلاثة.",
+    "restoreBuiltins": "استعادة 3 أمثلة",
+    "storageWarn": "تعذرت قراءة البيانات. تمت استعادة الأمثلة.",
+    "errorBanner": "حدث خطأ غير متوقع. بياناتك لا تزال محفوظة محليًا.",
+    "reload": "إعادة تحميل",
+    "helpShareHint": "يشارك رابط الأداة العام فقط دون وصفاتك.",
+    "helpScaleTitle": "التحجيم النسبي.",
+    "helpScaleBody": "اضغط على أي مقدار وأدخل المتوفر لديك فتتعدل جميع المقادير تلقائيًا.",
+    "helpCheckTitle": "شطب المكونات.",
+    "helpCheckBody": "اضغط على الدائرة لشطب كل مكوّن تم تجهيزه.",
+    "helpCardsTitle": "بطاقات محلية.",
+    "helpCardsBody": "أنشئ وعدّل وانسخ بطاقات وصفاتك مباشرة على الجهاز.",
+    "helpWakeTitle": "إبقاء الشاشة.",
+    "helpWakeBody": "يستخدم واجهة Screen Wake Lock القياسية دون صوت صامت.",
+    "helpPrivacyTitle": "دون رفع بيانات.",
+    "helpPrivacyBody": "كل وصفاتك تبقى في هذا المتصفح فقط.",
+    "uG": "غ",
+    "uMl": "مل",
+    "uEgg": "بيض",
+    "uTsp": "م.ص",
+    "uTbsp": "م.ك",
+    "uPcs": "قطعة",
+    "uPinch": "رشة",
+    "rSouffleTitle": "فطائر السوفليه",
+    "rSouffleYield": "حصتان · مثال",
+    "rSouffleSteps": "اخلط الصفار مع الحليب والدقيق والفانيليا. اخفق البياض مع السكر وامزج برفق ثم اطه مغطى 4 دقائق لكل جانب.",
+    "rSconesTitle": "سكونز كلاسيكي",
+    "rSconesYield": "6 قطع · مثال",
+    "rSconesSteps": "افرك الزبدة الباردة مع المكونات الجافة ثم أضف الحليب واطوِ مرتين واخبز على 200°م لمدة 15–18 دقيقة.",
+    "rPizzaTitle": "عجينة بيتزا أساسية",
+    "rPizzaYield": "قرصان · مثال",
+    "rPizzaSteps": "أذب الخميرة والسكر بالماء الدافئ واعجن مع الدقيق والملح والزيت 8 دقائق. خمّر 60 دقيقة واخبز بحرارة عالية.",
+    "ingEgg": "بيض",
+    "ingMilk": "حليب",
+    "ingCakeFlour": "دقيق ناعم",
+    "ingApFlour": "دقيق متعدد الاستخدام",
+    "ingBreadFlour": "دقيق خبز",
+    "ingSugar": "سكر",
+    "ingVanilla": "خلاصة الفانيليا",
+    "ingButter": "زبدة غير مملحة",
+    "ingBakingPowder": "بيكنج باودر",
+    "ingSalt": "ملح",
+    "ingWarmWater": "ماء دافئ",
+    "ingYeast": "خميرة جافة",
+    "ingOliveOil": "زيت زيتون"
+  },
+  "hi": {
+    "name": "हिन्दी",
+    "appTitle": "रेसिपी स्केल कार्ड",
+    "appDesc": "ऑफ़लाइन रेसिपी कार्ड: किसी भी सामग्री की मात्रा बदलें और बाकी सब तुरंत अनुपात में अपडेट करें।",
+    "pastTitle": "संस्करण इतिहास",
+    "pastCurrent": "मौजूदा संस्करण",
+    "pastHint": "अलग सेटिंग वाला पुराना संस्करण नए टैब में खोलें या HTML फ़ाइल डाउनलोड करें। यह अपने आप अपडेट नहीं होगा और मौजूदा संस्करण नहीं बदलेगा।",
+    "openPast": "खोलें",
+    "savePast": "डाउनलोड करें",
+    "pastAll": "सभी संस्करण दिखाएँ",
+    "pastLoading": "लोड हो रहा है…",
+    "pastEmpty": "कोई पुराना संस्करण उपलब्ध नहीं है।",
+    "pastUnavailable": "इंटरनेट कनेक्शन जाँचें और इतिहास फिर से खोलें।",
+    "language": "भाषा",
+    "auto": "स्वचालित",
+    "help": "सहायता",
+    "close": "बंद करें",
+    "installApple": "Safari में शेयर करें → होम स्क्रीन पर जोड़ें → जोड़ें पर टैप करें।",
+    "installAndroid": "Chrome में ⋮ मेन्यू खोलें, इंस्टॉल करें या होम स्क्रीन पर जोड़ें चुनें और निर्देशों का पालन करें।",
+    "download": "ऑफ़लाइन इस्तेमाल के लिए HTML डाउनलोड करें",
+    "browserUpdates": "ब्राउज़र हर बार खोलने पर अपडेट जाँचता है।",
+    "updates": "इंस्टॉल किए गए ऐप को अपडेट करने के लिए “अपडेट देखें और इंस्टॉल करें” चुनें। अगली बार खोलने पर नया संस्करण चलेगा।",
+    "downloadHelp": "मौजूदा संस्करण को ऑफ़लाइन HTML फ़ाइल में सहेजें। डाउनलोड से इंस्टॉल किया गया ऐप अपडेट नहीं होगा। अपडेट के बाद फ़ाइल फिर डाउनलोड करें।",
+    "fixedVersion": "इंटरनेट से जुड़े होने पर भी HTML फ़ाइल अपने आप अपडेट नहीं होती। नए संस्करण के लिए इसे दोबारा डाउनलोड करें।",
+    "author": "TaiOne सुनने में ताइवान जैसा लगता है। उम्मीद है कि अगर आपको ये छोटे-छोटे टूल पसंद आएँ, तो ताइवान भी थोड़ा और प्यारा लगेगा।",
+    "feedback": "समस्या रिपोर्ट / सुझाव / नए ऐप का अनुरोध",
+    "moreApps": "TaiOne के अन्य ऐप ↗",
+    "clear": "रीसेट",
+    "checkUpdate": "अपडेट देखें और इंस्टॉल करें",
+    "checking": "जाँच जारी है…",
+    "latest": "आपके पास नवीनतम संस्करण है।",
+    "updated": "अगली बार ऐप खोलने पर नया संस्करण लागू होगा।",
+    "updateFailed": "अपडेट नहीं हुआ। कनेक्शन जाँचकर फिर प्रयास करें।",
+    "shareApp": "टूल साझा करें",
+    "copied": "कॉपी हुआ",
+    "copyFailed": "कॉपी नहीं हुआ।",
+    "newCard": "नया कार्ड",
+    "editCard": "संपादित करें",
+    "copyRecipe": "रेसिपी कॉपी करें",
+    "recipeCopied": "रेसिपी कॉपी हुई",
+    "resetScale": "×1 रीसेट",
+    "anchorLabel": "आधार",
+    "anchorHint": "{name} {qty} से",
+    "scaleBase": "मूल रेसिपी",
+    "scaleHelp": "पूरा कार्ड बदलने के लिए किसी भी मात्रा पर टैप करें।",
+    "stepsSummary": "बनाने की विधि",
+    "wakeOn": "स्क्रीन चालू",
+    "wakeOff": "स्क्रीन चालू रखें",
+    "wakeUnsupported": "इस ब्राउज़र में स्क्रीन लॉक रोकथाम उपलब्ध नहीं है।",
+    "wakeFailed": "स्क्रीन चालू नहीं रखी जा सकी।",
+    "clearChecks": "निशान हटाएँ",
+    "checksCleared": "निशान हट गए",
+    "undo": "पूर्ववत करें",
+    "doneCount": "{done}/{total} तैयार",
+    "scaleDialogTitle": "उपलब्ध मात्रा लिखें",
+    "scaleCurrentBase": "मूल: {qty}",
+    "scaleApply": "लागू करें",
+    "scaleCancel": "रद्द करें",
+    "scaleInvalid": "0 से बड़ी संख्या लिखें।",
+    "editorNewTitle": "नया रेसिपी कार्ड",
+    "editorEditTitle": "कार्ड संपादित करें",
+    "fieldTitle": "शीर्षक",
+    "fieldYield": "सर्विंग (वैकल्पिक)",
+    "fieldIngredients": "सामग्री और मूल मात्रा",
+    "fieldSteps": "विधि (वैकल्पिक)",
+    "colName": "सामग्री",
+    "colQty": "मात्रा",
+    "colUnit": "इकाई",
+    "addRow": "पंक्ति जोड़ें",
+    "removeRow": "हटाएँ",
+    "importToggle": "सूची पेस्ट करें",
+    "importPlaceholder": "हर लाइन में एक:\nमैदा 300g\nगुनगुना पानी 195ml\nनमक 6g",
+    "importBtn": "पार्स करें",
+    "importEmpty": "कोई सामग्री नहीं मिली।",
+    "saveCard": "सहेजें",
+    "duplicateCard": "कॉपी बनाएँ",
+    "deleteCard": "कार्ड हटाएँ",
+    "deleteConfirm": "हटाने के लिए फिर टैप करें",
+    "needTitle": "शीर्षक लिखें।",
+    "needIngredient": "कम से कम एक सामग्री जोड़ें।",
+    "emptyTitle": "कोई कार्ड नहीं",
+    "emptyHint": "अपना कार्ड बनाएँ या 3 उदाहरण वापस लाएँ।",
+    "restoreBuiltins": "3 उदाहरण लाएँ",
+    "storageWarn": "डेटा पढ़ा नहीं जा सका। उदाहरण वापस लाए गए।",
+    "errorBanner": "अप्रत्याशित त्रुटि। आपका डेटा सुरक्षित है।",
+    "reload": "रीलोड करें",
+    "helpShareHint": "केवल सार्वजनिक टूल लिंक साझा होता है।",
+    "helpScaleTitle": "आनुपातिक स्केलिंग।",
+    "helpScaleBody": "किसी भी मात्रा पर टैप करें और अपनी मौजूद मात्रा लिखें।",
+    "helpCheckTitle": "तैयारी काटें।",
+    "helpCheckBody": "तैयार सामग्री पर निशान लगाने के लिए बाएँ गोले पर टैप करें।",
+    "helpCardsTitle": "स्थानीय कार्ड।",
+    "helpCardsBody": "कार्ड बनाएँ, संपादित करें और डुप्लिकेट करें।",
+    "helpWakeTitle": "रसोई स्क्रीन मोड।",
+    "helpWakeBody": "बिना मूक ऑडियो के मानक Screen Wake Lock का उपयोग करता है।",
+    "helpPrivacyTitle": "कोई अपलोड नहीं।",
+    "helpPrivacyBody": "सारा डेटा केवल इसी ब्राउज़र में रहता है।",
+    "uG": "g",
+    "uMl": "ml",
+    "uEgg": "अंडे",
+    "uTsp": "छो.च.",
+    "uTbsp": "ब.च.",
+    "uPcs": "नग",
+    "uPinch": "चुटकी",
+    "rSouffleTitle": "सूफ्ले पैनकेक",
+    "rSouffleYield": "2 सर्विंग · उदाहरण",
+    "rSouffleSteps": "जर्दी, दूध, आटा और वेनिला मिलाएँ। सफेदी और चीनी फेंटकर हल्के हाथ से मिलाएँ और ढककर दोनों ओर 4 मिनट पकाएँ।",
+    "rSconesTitle": "क्लासिक स्कोन्स",
+    "rSconesYield": "6 नग · उदाहरण",
+    "rSconesSteps": "ठंडा मक्खन सूखी सामग्री में मिलाएँ, दूध डालकर मोड़ें, काटें और 200°C पर 15–18 मिनट बेक करें।",
+    "rPizzaTitle": "बेसिक पिज़्ज़ा आटा",
+    "rPizzaYield": "2 बेस · उदाहरण",
+    "rPizzaSteps": "गुनगुने पानी में खमीर और चीनी घोलकर मैदा, नमक और तेल के साथ 8 मिनट गूँथें। 60 मिनट बाद तेज़ आँच पर बेक करें।",
+    "ingEgg": "अंडे",
+    "ingMilk": "दूध",
+    "ingCakeFlour": "केक आटा",
+    "ingApFlour": "मैदा",
+    "ingBreadFlour": "ब्रेड मैदा",
+    "ingSugar": "चीनी",
+    "ingVanilla": "वेनिला एसेंस",
+    "ingButter": "अनसॉल्टेड मक्खन",
+    "ingBakingPowder": "बेकिंग पाउडर",
+    "ingSalt": "नमक",
+    "ingWarmWater": "गुनगुना पानी",
+    "ingYeast": "ड्राई यीस्ट",
+    "ingOliveOil": "जैतून तेल"
+  },
+  "bn": {
+    "name": "বাংলা",
+    "appTitle": "রেসিপি স্কেল কার্ড",
+    "appDesc": "অফলাইন রেসিপি কার্ড: যেকোনো উপকরণের পরিমাণ বদলালেই বাকি সব অনুপাত অনুযায়ী আপডেট হয়।",
+    "pastTitle": "সংস্করণের ইতিহাস",
+    "pastCurrent": "বর্তমান সংস্করণ",
+    "pastHint": "আলাদা সেটিংসসহ পুরোনো সংস্করণ নতুন ট্যাবে খুলুন বা HTML ফাইল ডাউনলোড করুন। এটি নিজে থেকে আপডেট হবে না এবং বর্তমান সংস্করণ বদলাবে না।",
+    "openPast": "খুলুন",
+    "savePast": "ডাউনলোড",
+    "pastAll": "সব সংস্করণ দেখুন",
+    "pastLoading": "লোড হচ্ছে…",
+    "pastEmpty": "কোনো পুরোনো সংস্করণ নেই।",
+    "pastUnavailable": "ইন্টারনেট সংযোগ দেখে আবার ইতিহাস খুলুন।",
+    "language": "ভাষা",
+    "auto": "স্বয়ংক্রিয়",
+    "help": "সহায়তা",
+    "close": "বন্ধ করুন",
+    "installApple": "Safari-তে শেয়ার → হোম স্ক্রিনে যোগ করুন → যোগ করুন চাপুন।",
+    "installAndroid": "Chrome-এ ⋮ মেনু খুলুন, ইনস্টল করুন বা হোম স্ক্রিনে যোগ করুন বেছে নিন এবং নির্দেশনা অনুসরণ করুন।",
+    "download": "অফলাইনে ব্যবহারের জন্য HTML ডাউনলোড করুন",
+    "browserUpdates": "ব্রাউজার প্রতিবার খোলার সময় আপডেট খোঁজে।",
+    "updates": "ইনস্টল করা অ্যাপ আপডেট করতে “আপডেট খুঁজুন ও ইনস্টল করুন” বেছে নিন। পরের বার খুললে নতুন সংস্করণ চালু হবে।",
+    "downloadHelp": "বর্তমান সংস্করণ অফলাইন HTML ফাইল হিসেবে রাখুন। ডাউনলোড করলে ইনস্টল করা অ্যাপ আপডেট হয় না। আপডেটের পর আবার ডাউনলোড করুন।",
+    "fixedVersion": "ইন্টারনেট সংযোগ থাকলেও HTML ফাইল নিজে থেকে আপডেট হয় না। নতুন সংস্করণের জন্য আবার ডাউনলোড করুন।",
+    "author": "TaiOne নামটি শুনতে তাইওয়ানের মতো। আশা করি এই ছোট ছোট টুলগুলো আপনার ভালো লাগলে তাইওয়ানকেও আরেকটু বেশি ভালো লাগবে।",
+    "feedback": "সমস্যা জানান / পরামর্শ / নতুন অ্যাপের অনুরোধ",
+    "moreApps": "TaiOne-এর আরও অ্যাপ ↗",
+    "clear": "মুছুন",
+    "checkUpdate": "আপডেট খুঁজুন ও ইনস্টল করুন",
+    "checking": "যাচাই চলছে…",
+    "latest": "আপনার কাছে সর্বশেষ সংস্করণ আছে।",
+    "updated": "পরের বার অ্যাপ খুললে নতুন সংস্করণ চালু হবে।",
+    "updateFailed": "আপডেট হয়নি। সংযোগ দেখে আবার চেষ্টা করুন।",
+    "shareApp": "টুল শেয়ার করুন",
+    "copied": "কপি হয়েছে",
+    "copyFailed": "কপি করা যায়নি।",
+    "newCard": "নতুন কার্ড",
+    "editCard": "সম্পাদনা",
+    "copyRecipe": "রেসিপি কপি",
+    "recipeCopied": "রেসিপি কপি হয়েছে",
+    "resetScale": "×1 রিসেট",
+    "anchorLabel": "ভিত্তি",
+    "anchorHint": "{name} {qty} ধরে",
+    "scaleBase": "মূল রেসিপি",
+    "scaleHelp": "পুরো কার্ড বদলাতে যেকোনো পরিমাণে ট্যাপ করুন।",
+    "stepsSummary": "প্রণালি নোট",
+    "wakeOn": "স্ক্রিন চালু",
+    "wakeOff": "স্ক্রিন চালু রাখুন",
+    "wakeUnsupported": "এই ব্রাউজারে স্ক্রিন চালু রাখার সুবিধা নেই।",
+    "wakeFailed": "স্ক্রিন চালু রাখা যায়নি।",
+    "clearChecks": "চিহ্ন মুছুন",
+    "checksCleared": "চিহ্ন মুছে ফেলা হয়েছে",
+    "undo": "পূর্বাবস্থায়",
+    "doneCount": "{done}/{total} প্রস্তুত",
+    "scaleDialogTitle": "হাতে থাকা পরিমাণ",
+    "scaleCurrentBase": "মূল: {qty}",
+    "scaleApply": "প্রয়োগ করুন",
+    "scaleCancel": "বাতিল",
+    "scaleInvalid": "0-এর চেয়ে বড় সংখ্যা দিন।",
+    "editorNewTitle": "নতুন রেসিপি কার্ড",
+    "editorEditTitle": "কার্ড সম্পাদনা",
+    "fieldTitle": "শিরোনাম",
+    "fieldYield": "পরিবেশন (ঐচ্ছিক)",
+    "fieldIngredients": "উপকরণ ও মূল পরিমাণ",
+    "fieldSteps": "প্রণালি (ঐচ্ছিক)",
+    "colName": "উপকরণ",
+    "colQty": "পরিমাণ",
+    "colUnit": "একক",
+    "addRow": "সারি যোগ",
+    "removeRow": "সরান",
+    "importToggle": "তালিকা পেস্ট করুন",
+    "importPlaceholder": "প্রতি লাইনে একটি:\nময়দা 300g\nহালকা গরম পানি 195ml\nলবণ 6g",
+    "importBtn": "বিশ্লেষণ",
+    "importEmpty": "কোনো উপকরণ পাওয়া যায়নি।",
+    "saveCard": "সংরক্ষণ",
+    "duplicateCard": "নকল করুন",
+    "deleteCard": "কার্ড মুছুন",
+    "deleteConfirm": "মুছতে আবার ট্যাপ করুন",
+    "needTitle": "শিরোনাম লিখুন।",
+    "needIngredient": "অন্তত একটি উপকরণ যোগ করুন।",
+    "emptyTitle": "কোনো কার্ড নেই",
+    "emptyHint": "নতুন কার্ড তৈরি করুন বা ৩টি উদাহরণ ফিরিয়ে আনুন।",
+    "restoreBuiltins": "৩টি উদাহরণ ফেরান",
+    "storageWarn": "ডেটা পড়া যায়নি। উদাহরণ ফিরিয়ে আনা হয়েছে।",
+    "errorBanner": "অপ্রত্যাশিত ত্রুটি। ডেটা এই ডিভাইসেই আছে।",
+    "reload": "রিলোড",
+    "helpShareHint": "শুধু পাবলিক লিংক শেয়ার করা হয়।",
+    "helpScaleTitle": "আনুপাতিক স্কেলিং।",
+    "helpScaleBody": "যেকোনো উপকরণের পরিমাণে ট্যাপ করে হাতে থাকা পরিমাণ লিখুন।",
+    "helpCheckTitle": "প্রস্তুতি কেটে দিন।",
+    "helpCheckBody": "মাপা হয়ে গেলে বাম পাশের বৃত্তে ট্যাপ করুন।",
+    "helpCardsTitle": "স্থানীয় কার্ড।",
+    "helpCardsBody": "নিজের রেসিপি তৈরি, সম্পাদনা ও নকল করুন।",
+    "helpWakeTitle": "রান্নাঘরের স্ক্রিন।",
+    "helpWakeBody": "নীরব অডিও ছাড়াই Screen Wake Lock ব্যবহার করে।",
+    "helpPrivacyTitle": "কোনো আপলোড নেই।",
+    "helpPrivacyBody": "সব তথ্য শুধু এই ব্রাউজারেই থাকে।",
+    "uG": "g",
+    "uMl": "ml",
+    "uEgg": "টি",
+    "uTsp": "চা চামচ",
+    "uTbsp": "টে. চামচ",
+    "uPcs": "টি",
+    "uPinch": "চিমটি",
+    "rSouffleTitle": "সুফলে প্যানকেক",
+    "rSouffleYield": "২ জন · উদাহরণ",
+    "rSouffleSteps": "কুসুম, দুধ, ময়দা ও ভ্যানিলা মেশান। সাদা অংশ ও চিনি ফেটিয়ে আলতোভাবে মিশিয়ে ঢাকনা দিয়ে প্রতি পাশে ৪ মিনিট ভাজুন।",
+    "rSconesTitle": "ক্লাসিক স্কোনস",
+    "rSconesYield": "৬ টি · উদাহরণ",
+    "rSconesSteps": "ঠান্ডা মাখন শুকনো উপকরণে মেখে দুধ দিয়ে ভাঁজ করুন, কেটে ২০০°C-এ ১৫–১৮ মিনিট বেক করুন।",
+    "rPizzaTitle": "পিৎজা ডো",
+    "rPizzaYield": "২ টি · উদাহরণ",
+    "rPizzaSteps": "গরম পানিতে ইস্ট ও চিনি গুলিয়ে ময়দা, লবণ ও তেল দিয়ে ৮ মিনিট মথে নিন। ৬০ মিনিট পর উচ্চ তাপে বেক করুন।",
+    "ingEgg": "ডিম",
+    "ingMilk": "দুধ",
+    "ingCakeFlour": "কেক ফ্লাওয়ার",
+    "ingApFlour": "ময়দা",
+    "ingBreadFlour": "ব্রেড ফ্লাওয়ার",
+    "ingSugar": "চিনি",
+    "ingVanilla": "ভ্যানিলা নির্যাস",
+    "ingButter": "মাখন",
+    "ingBakingPowder": "বেকিং পাউডার",
+    "ingSalt": "লবণ",
+    "ingWarmWater": "হালকা গরম পানি",
+    "ingYeast": "ড্রাই ইস্ট",
+    "ingOliveOil": "অলিভ অয়েল"
+  },
+  "id": {
+    "name": "Bahasa Indonesia",
+    "appTitle": "Kartu Skala Resep",
+    "appDesc": "Kartu resep luring: ketuk bahan mana pun untuk menyesuaikan seluruh takaran secara proporsional.",
+    "pastTitle": "Riwayat versi",
+    "pastCurrent": "Versi saat ini",
+    "pastHint": "Buka versi tetap di tab baru dengan pengaturan terpisah atau unduh file HTML. Versi saat ini tidak berubah.",
+    "openPast": "Buka",
+    "savePast": "Unduh",
+    "pastAll": "Tampilkan semua versi",
+    "pastLoading": "Memuat…",
+    "pastEmpty": "Belum ada versi sebelumnya.",
+    "pastUnavailable": "Periksa koneksi internet dan buka kembali riwayat versi.",
+    "language": "Bahasa",
+    "auto": "Otomatis",
+    "help": "Bantuan",
+    "close": "Tutup",
+    "installApple": "Di Safari, ketuk Bagikan → Tambah ke Layar Utama → Tambah.",
+    "installAndroid": "Di Chrome, buka menu ⋮, pilih Instal atau Tambahkan ke layar utama, lalu ikuti petunjuknya.",
+    "download": "Unduh HTML untuk penggunaan offline",
+    "browserUpdates": "Browser memeriksa pembaruan setiap kali dibuka.",
+    "updates": "Untuk memperbarui aplikasi terinstal, pilih “Periksa dan instal pembaruan”. Versi baru berlaku saat aplikasi dibuka kembali.",
+    "downloadHelp": "Simpan versi saat ini sebagai HTML luring. Unduhan tidak memperbarui aplikasi terinstal. Unduh kembali setelah memperbarui aplikasi.",
+    "fixedVersion": "File HTML tidak diperbarui otomatis meskipun terhubung ke internet. Unduh lagi untuk mendapatkan versi yang lebih baru.",
+    "author": "TaiOne terdengar seperti Taiwan. Jika Anda menyukai alat-alat kecil ini, semoga Anda juga makin menyukai Taiwan.",
+    "feedback": "Laporkan masalah / saran / ide aplikasi",
+    "moreApps": "Aplikasi TaiOne lainnya ↗",
+    "clear": "Hapus",
+    "checkUpdate": "Periksa dan instal pembaruan",
+    "checking": "Memeriksa…",
+    "latest": "Versi sudah terbaru.",
+    "updated": "Pembaruan akan diterapkan saat aplikasi dibuka kembali.",
+    "updateFailed": "Pembaruan gagal. Periksa koneksi dan coba lagi.",
+    "shareApp": "Bagikan alat ini",
+    "copied": "Disalin",
+    "copyFailed": "Gagal menyalin.",
+    "newCard": "Kartu baru",
+    "editCard": "Ubah",
+    "copyRecipe": "Salin resep",
+    "recipeCopied": "Resep terskala disalin",
+    "resetScale": "Reset ×1",
+    "anchorLabel": "Patokan",
+    "anchorHint": "Dari {name} {qty}",
+    "scaleBase": "Takaran dasar",
+    "scaleHelp": "Ketuk angka bahan mana pun untuk menyesuaikan seluruh kartu.",
+    "stepsSummary": "Catatan cara buat",
+    "wakeOn": "Layar tetap nyala",
+    "wakeOff": "Cegah layar mati",
+    "wakeUnsupported": "Fitur cegah layar mati tidak didukung.",
+    "wakeFailed": "Gagal mengaktifkan layar tetap nyala.",
+    "clearChecks": "Hapus tanda",
+    "checksCleared": "Tanda dihapus",
+    "undo": "Urungkan",
+    "doneCount": "{done}/{total} siap",
+    "scaleDialogTitle": "Jumlah yang tersedia",
+    "scaleCurrentBase": "Asli: {qty}",
+    "scaleApply": "Terapkan",
+    "scaleCancel": "Batal",
+    "scaleInvalid": "Masukkan angka lebih dari 0.",
+    "editorNewTitle": "Kartu resep baru",
+    "editorEditTitle": "Ubah kartu",
+    "fieldTitle": "Judul",
+    "fieldYield": "Porsi (opsional)",
+    "fieldIngredients": "Bahan & takaran dasar",
+    "fieldSteps": "Langkah (opsional)",
+    "colName": "Bahan",
+    "colQty": "Jml",
+    "colUnit": "Satuan",
+    "addRow": "Tambah baris",
+    "removeRow": "Hapus",
+    "importToggle": "Tempel daftar bahan",
+    "importPlaceholder": "Satu per baris, mis.:\nTepung roti 300g\nAir hangat 195ml\nGaram 6g",
+    "importBtn": "Urai & tambah",
+    "importEmpty": "Tidak ada bahan terdeteksi.",
+    "saveCard": "Simpan",
+    "duplicateCard": "Duplikat",
+    "deleteCard": "Hapus kartu",
+    "deleteConfirm": "Ketuk lagi untuk hapus",
+    "needTitle": "Masukkan judul.",
+    "needIngredient": "Tambahkan minimal satu bahan.",
+    "emptyTitle": "Belum ada kartu",
+    "emptyHint": "Buat kartu baru atau pulihkan 3 contoh klasik.",
+    "restoreBuiltins": "Pulihkan 3 contoh",
+    "storageWarn": "Data rusak. Contoh bawaan dipulihkan.",
+    "errorBanner": "Terjadi kesalahan. Data tetap di perangkat ini.",
+    "reload": "Muat ulang",
+    "helpShareHint": "Hanya membagikan tautan publik alat ini.",
+    "helpScaleTitle": "Skala proporsional.",
+    "helpScaleBody": "Ketuk jumlah bahan lalu isi stok Anda; semua takaran ikut menyesuaikan.",
+    "helpCheckTitle": "Coret persiapan.",
+    "helpCheckBody": "Ketuk lingkaran di kiri untuk mencoret bahan yang sudah ditimbang.",
+    "helpCardsTitle": "Kartu lokal.",
+    "helpCardsBody": "Buat, ubah, dan duplikat resep Anda secara lokal.",
+    "helpWakeTitle": "Layar dapur.",
+    "helpWakeBody": "Memakai Screen Wake Lock standar tanpa audio senyap.",
+    "helpPrivacyTitle": "Tanpa unggahan.",
+    "helpPrivacyBody": "Semua resep tersimpan hanya di browser ini.",
+    "uG": "g",
+    "uMl": "ml",
+    "uEgg": "butir",
+    "uTsp": "sdt",
+    "uTbsp": "sdm",
+    "uPcs": "bh",
+    "uPinch": "sejumput",
+    "rSouffleTitle": "Panekuk Soufflé",
+    "rSouffleYield": "2 porsi · Contoh",
+    "rSouffleSteps": "Aduk kuning telur, susu, tepung, dan vanila. Kocok putih telur dengan gula, lipat perlahan, masak tertutup 4 menit tiap sisi.",
+    "rSconesTitle": "Scone Klasik",
+    "rSconesYield": "6 buah · Contoh",
+    "rSconesSteps": "Campur mentega dingin ke bahan kering, tuang susu, lipat dua kali, potong lalu panggang 200°C selama 15–18 menit.",
+    "rPizzaTitle": "Adonan Pizza Dasar",
+    "rPizzaYield": "2 loyang · Contoh",
+    "rPizzaSteps": "Larutkan ragi dan gula di air hangat, uleni bersama tepung, garam, dan minyak 8 menit. Diamkan 60 menit lalu panggang panas.",
+    "ingEgg": "Telur",
+    "ingMilk": "Susu",
+    "ingCakeFlour": "Tepung rendah",
+    "ingApFlour": "Tepung serbaguna",
+    "ingBreadFlour": "Tepung protein tinggi",
+    "ingSugar": "Gula",
+    "ingVanilla": "Ekstrak vanila",
+    "ingButter": "Mentega tawar",
+    "ingBakingPowder": "Baking powder",
+    "ingSalt": "Garam",
+    "ingWarmWater": "Air hangat",
+    "ingYeast": "Ragi kering",
+    "ingOliveOil": "Minyak zaitun"
+  },
+  "vi": {
+    "name": "Tiếng Việt",
+    "appTitle": "Thẻ tỷ lệ công thức",
+    "appDesc": "Thẻ công thức ngoại tuyến: chạm vào một nguyên liệu để quy đổi toàn bộ theo tỷ lệ.",
+    "pastTitle": "Lịch sử phiên bản",
+    "pastCurrent": "Phiên bản hiện tại",
+    "pastHint": "Mở phiên bản cố định trong thẻ mới với cài đặt riêng hoặc tải tệp HTML. Phiên bản hiện tại không thay đổi.",
+    "openPast": "Mở",
+    "savePast": "Tải xuống",
+    "pastAll": "Hiện tất cả phiên bản",
+    "pastLoading": "Đang tải…",
+    "pastEmpty": "Chưa có phiên bản cũ.",
+    "pastUnavailable": "Kiểm tra kết nối rồi mở lại lịch sử phiên bản.",
+    "language": "Ngôn ngữ",
+    "auto": "Tự động",
+    "help": "Hướng dẫn",
+    "close": "Đóng",
+    "installApple": "Trong Safari, chạm Chia sẻ → Thêm vào MH chính → Thêm.",
+    "installAndroid": "Trong Chrome, mở trình đơn ⋮, chọn Cài đặt hoặc Thêm vào màn hình chính rồi làm theo hướng dẫn.",
+    "download": "Tải tệp HTML dùng ngoại tuyến",
+    "browserUpdates": "Trình duyệt kiểm tra cập nhật mỗi khi mở.",
+    "updates": "Để cập nhật ứng dụng đã cài, chọn “Kiểm tra và cài đặt bản cập nhật”. Phiên bản mới có hiệu lực vào lần mở tiếp theo.",
+    "downloadHelp": "Lưu phiên bản hiện tại dưới dạng HTML ngoại tuyến. Việc tải xuống không cập nhật ứng dụng đã cài. Hãy tải lại tệp sau khi cập nhật.",
+    "fixedVersion": "Tệp HTML không tự cập nhật ngay cả khi có mạng. Hãy tải lại để dùng phiên bản mới hơn.",
+    "author": "TaiOne nghe gần giống Taiwan, tên tiếng Anh của Đài Loan. Nếu bạn thích những công cụ nhỏ này, hy vọng bạn cũng sẽ yêu Đài Loan thêm một chút.",
+    "feedback": "Báo lỗi / góp ý / đề xuất ứng dụng",
+    "moreApps": "Ứng dụng khác của TaiOne ↗",
+    "clear": "Xóa",
+    "checkUpdate": "Kiểm tra và cài đặt bản cập nhật",
+    "checking": "Đang kiểm tra…",
+    "latest": "Bạn đang dùng phiên bản mới nhất.",
+    "updated": "Bản cập nhật sẽ có hiệu lực khi mở ứng dụng lần tới.",
+    "updateFailed": "Không thể cập nhật. Hãy kiểm tra kết nối và thử lại.",
+    "shareApp": "Chia sẻ công cụ",
+    "copied": "Đã sao chép",
+    "copyFailed": "Không thể sao chép.",
+    "newCard": "Thẻ mới",
+    "editCard": "Sửa",
+    "copyRecipe": "Chép công thức",
+    "recipeCopied": "Đã chép công thức",
+    "resetScale": "Đặt lại ×1",
+    "anchorLabel": "Gốc",
+    "anchorHint": "Theo {name} {qty}",
+    "scaleBase": "Tỷ lệ gốc",
+    "scaleHelp": "Chạm vào bất kỳ định lượng nào để quy đổi cả thẻ.",
+    "stepsSummary": "Ghi chú cách làm",
+    "wakeOn": "Đang giữ sáng",
+    "wakeOff": "Giữ sáng màn hình",
+    "wakeUnsupported": "Trình duyệt không hỗ trợ giữ sáng màn hình.",
+    "wakeFailed": "Không thể giữ sáng màn hình.",
+    "clearChecks": "Bỏ gạch",
+    "checksCleared": "Đã bỏ đánh dấu",
+    "undo": "Hoàn tác",
+    "doneCount": "Xong {done}/{total}",
+    "scaleDialogTitle": "Số lượng bạn đang có",
+    "scaleCurrentBase": "Ban đầu: {qty}",
+    "scaleApply": "Áp dụng",
+    "scaleCancel": "Hủy",
+    "scaleInvalid": "Nhập số lớn hơn 0.",
+    "editorNewTitle": "Thẻ công thức mới",
+    "editorEditTitle": "Sửa thẻ công thức",
+    "fieldTitle": "Tên món",
+    "fieldYield": "Khẩu phần (tùy chọn)",
+    "fieldIngredients": "Nguyên liệu & định lượng gốc",
+    "fieldSteps": "Cách làm (tùy chọn)",
+    "colName": "Nguyên liệu",
+    "colQty": "SL",
+    "colUnit": "Đơn vị",
+    "addRow": "Thêm dòng",
+    "removeRow": "Xóa",
+    "importToggle": "Dán danh sách nguyên liệu",
+    "importPlaceholder": "Mỗi dòng một mục:\nBột mì 300g\nNước ấm 195ml\nMuối 6g",
+    "importBtn": "Tách & thêm",
+    "importEmpty": "Không tìm thấy nguyên liệu.",
+    "saveCard": "Lưu thẻ",
+    "duplicateCard": "Nhân bản",
+    "deleteCard": "Xóa thẻ",
+    "deleteConfirm": "Chạm lần nữa để xóa",
+    "needTitle": "Hãy nhập tên món.",
+    "needIngredient": "Thêm ít nhất một nguyên liệu.",
+    "emptyTitle": "Chưa có thẻ nào",
+    "emptyHint": "Tạo thẻ mới hoặc khôi phục 3 mẫu có sẵn.",
+    "restoreBuiltins": "Khôi phục 3 mẫu",
+    "storageWarn": "Dữ liệu lỗi. Đã khôi phục mẫu mặc định.",
+    "errorBanner": "Có lỗi xảy ra. Dữ liệu vẫn an toàn trên máy.",
+    "reload": "Tải lại",
+    "helpShareHint": "Chỉ chia sẻ liên kết công khai của công cụ.",
+    "helpScaleTitle": "Quy đổi tỷ lệ.",
+    "helpScaleBody": "Chạm vào số lượng bất kỳ và nhập lượng bạn có.",
+    "helpCheckTitle": "Gạch nguyên liệu đã cân.",
+    "helpCheckBody": "Chạm vòng tròn bên trái để gạch món đã chuẩn bị.",
+    "helpCardsTitle": "Lưu trữ cục bộ.",
+    "helpCardsBody": "Tạo, sửa và nhân bản thẻ ngay trên trình duyệt.",
+    "helpWakeTitle": "Giữ màn hình sáng.",
+    "helpWakeBody": "Dùng chuẩn Screen Wake Lock, không dùng âm thanh im lặng.",
+    "helpPrivacyTitle": "Không tải lên.",
+    "helpPrivacyBody": "Mọi công thức chỉ lưu trong trình duyệt này.",
+    "uG": "g",
+    "uMl": "ml",
+    "uEgg": "quả",
+    "uTsp": "m.cà phê",
+    "uTbsp": "m.canh",
+    "uPcs": "cái",
+    "uPinch": "nhúm",
+    "rSouffleTitle": "Bánh Soufflé",
+    "rSouffleYield": "2 phần · Mẫu",
+    "rSouffleSteps": "Trộn lòng đỏ, sữa, bột và vani. Đánh bông lòng trắng với đường, trộn nhẹ và rán lửa nhỏ đậy nắp 4 phút mỗi mặt.",
+    "rSconesTitle": "Bánh Scone Cổ Điển",
+    "rSconesYield": "6 cái · Mẫu",
+    "rSconesSteps": "Trộn bơ lạnh với bột, thêm sữa, gấp đôi hai lần, cắt khoanh rồi nướng 200°C trong 15–18 phút.",
+    "rPizzaTitle": "Bột Pizza Cơ Bản",
+    "rPizzaYield": "2 đế · Mẫu",
+    "rPizzaSteps": "Hòa men và đường trong nước ấm, nhồi bột, muối và dầu 8 phút. Ủ 60 phút rồi nướng nhiệt cao.",
+    "ingEgg": "Trứng gà",
+    "ingMilk": "Sữa tươi",
+    "ingCakeFlour": "Bột mì số 8",
+    "ingApFlour": "Bột mì đa dụng",
+    "ingBreadFlour": "Bột mì số 13",
+    "ingSugar": "Đường",
+    "ingVanilla": "Tinh chất vani",
+    "ingButter": "Bơ lạt",
+    "ingBakingPowder": "Bột nở",
+    "ingSalt": "Muối",
+    "ingWarmWater": "Nước ấm",
+    "ingYeast": "Men khô",
+    "ingOliveOil": "Dầu ô liu"
+  },
+  "th": {
+    "name": "ไทย",
+    "appTitle": "การ์ดปรับสูตรอาหาร",
+    "appDesc": "การ์ดสูตรอาหารออฟไลน์: แตะปริมาณวัตถุดิบใดก็ได้เพื่อคำนวณทั้งสูตรตามสัดส่วนทันที",
+    "pastTitle": "ประวัติเวอร์ชัน",
+    "pastCurrent": "เวอร์ชันปัจจุบัน",
+    "pastHint": "เปิดเวอร์ชันเก่าที่ไม่อัปเดตอัตโนมัติในแท็บใหม่โดยแยกการตั้งค่า หรือดาวน์โหลดไฟล์ HTML เวอร์ชันปัจจุบันจะไม่เปลี่ยนแปลง",
+    "openPast": "เปิด",
+    "savePast": "ดาวน์โหลด",
+    "pastAll": "แสดงทุกเวอร์ชัน",
+    "pastLoading": "กำลังโหลด…",
+    "pastEmpty": "ไม่มีเวอร์ชันเก่าให้ใช้",
+    "pastUnavailable": "ตรวจสอบการเชื่อมต่อแล้วเปิดประวัติเวอร์ชันอีกครั้ง",
+    "language": "ภาษา",
+    "auto": "อัตโนมัติ",
+    "help": "วิธีใช้",
+    "close": "ปิด",
+    "installApple": "ใน Safari แตะแชร์ → เพิ่มไปยังหน้าจอโฮม → เพิ่ม",
+    "installAndroid": "ใน Chrome ให้เปิดเมนู ⋮ เลือกติดตั้งหรือเพิ่มลงในหน้าจอหลัก แล้วทำตามคำแนะนำ",
+    "download": "ดาวน์โหลด HTML สำหรับใช้ออฟไลน์",
+    "browserUpdates": "เบราว์เซอร์จะตรวจสอบการอัปเดตทุกครั้งที่เปิด",
+    "updates": "หากต้องการอัปเดตแอปที่ติดตั้ง ให้เลือก “ตรวจสอบและติดตั้งการอัปเดต” เวอร์ชันใหม่จะมีผลเมื่อเปิดครั้งถัดไป",
+    "downloadHelp": "บันทึกเวอร์ชันปัจจุบันเป็นไฟล์ HTML ออฟไลน์ การดาวน์โหลดจะไม่อัปเดตแอปที่ติดตั้ง โปรดดาวน์โหลดไฟล์อีกครั้งหลังอัปเดต",
+    "fixedVersion": "ไฟล์ HTML จะไม่อัปเดตอัตโนมัติแม้จะเชื่อมต่ออินเทอร์เน็ต หากต้องการเวอร์ชันใหม่ ให้ดาวน์โหลดอีกครั้ง",
+    "author": "TaiOne ออกเสียงคล้ายกับคำว่าไต้หวัน ถ้าคุณชอบเครื่องมือเล็ก ๆ เหล่านี้ ก็หวังว่าคุณจะชอบไต้หวันมากขึ้นอีกนิดด้วย",
+    "feedback": "แจ้งปัญหา / ข้อเสนอแนะ / ขอแอปใหม่",
+    "moreApps": "แอปอื่น ๆ ของ TaiOne ↗",
+    "clear": "ล้าง",
+    "checkUpdate": "ตรวจสอบและติดตั้งการอัปเดต",
+    "checking": "กำลังตรวจสอบ…",
+    "latest": "คุณใช้เวอร์ชันล่าสุดแล้ว",
+    "updated": "เวอร์ชันใหม่จะมีผลเมื่อเปิดแอปครั้งถัดไป",
+    "updateFailed": "อัปเดตไม่สำเร็จ โปรดตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
+    "shareApp": "แชร์เครื่องมือนี้",
+    "copied": "คัดลอกแล้ว",
+    "copyFailed": "ไม่สามารถคัดลอกได้",
+    "newCard": "การ์ดใหม่",
+    "editCard": "แก้ไข",
+    "copyRecipe": "คัดลอกสูตร",
+    "recipeCopied": "คัดลอกสูตรที่ปรับแล้ว",
+    "resetScale": "รีเซ็ต ×1",
+    "anchorLabel": "ฐาน",
+    "anchorHint": "ตาม {name} {qty}",
+    "scaleBase": "สัดส่วนเดิม",
+    "scaleHelp": "แตะตัวเลขวัตถุดิบเพื่อปรับทั้งสูตรทันที",
+    "stepsSummary": "วิธีทำย่อ",
+    "wakeOn": "เปิดจอค้างไว้",
+    "wakeOff": "กันจอดับ",
+    "wakeUnsupported": "เบราว์เซอร์นี้ไม่รองรับการกันจอดับ",
+    "wakeFailed": "ไม่สามารถเปิดโหมดกันจอดับได้",
+    "clearChecks": "ล้างเครื่องหมาย",
+    "checksCleared": "ล้างเครื่องหมายแล้ว",
+    "undo": "เลิกทำ",
+    "doneCount": "พร้อม {done}/{total}",
+    "scaleDialogTitle": "จำนวนที่มีอยู่",
+    "scaleCurrentBase": "สูตรเดิม: {qty}",
+    "scaleApply": "ปรับสูตร",
+    "scaleCancel": "ยกเลิก",
+    "scaleInvalid": "กรุณาใส่ตัวเลขมากกว่า 0",
+    "editorNewTitle": "การ์ดสูตรใหม่",
+    "editorEditTitle": "แก้ไขการ์ด",
+    "fieldTitle": "ชื่อสูตร",
+    "fieldYield": "จำนวนเสิร์ฟ (ไม่บังคับ)",
+    "fieldIngredients": "วัตถุดิบและปริมาณเดิม",
+    "fieldSteps": "วิธีทำ (ไม่บังคับ)",
+    "colName": "วัตถุดิบ",
+    "colQty": "จำนวน",
+    "colUnit": "หน่วย",
+    "addRow": "เพิ่มแถว",
+    "removeRow": "ลบ",
+    "importToggle": "วางรายการวัตถุดิบ",
+    "importPlaceholder": "บรรทัดละรายการ เช่น:\nแป้งขนมปัง 300g\nน้ำอุ่น 195ml\nเกลือ 6g",
+    "importBtn": "แยกและเพิ่ม",
+    "importEmpty": "ไม่พบวัตถุดิบที่เพิ่มได้",
+    "saveCard": "บันทึก",
+    "duplicateCard": "ทำสำเนา",
+    "deleteCard": "ลบการ์ด",
+    "deleteConfirm": "แตะอีกครั้งเพื่อลบ",
+    "needTitle": "กรุณาใส่ชื่อสูตร",
+    "needIngredient": "เพิ่มวัตถุดิบอย่างน้อย 1 รายการ",
+    "emptyTitle": "ยังไม่มีการ์ดสูตร",
+    "emptyHint": "สร้างสูตรของคุณหรือกู้คืน 3 ตัวอย่าง",
+    "restoreBuiltins": "กู้คืน 3 ตัวอย่าง",
+    "storageWarn": "อ่านข้อมูลไม่สำเร็จ กู้คืนตัวอย่างแล้ว",
+    "errorBanner": "เกิดข้อผิดพลาด ข้อมูลยังอยู่ในเครื่องนี้",
+    "reload": "โหลดใหม่",
+    "helpShareHint": "แชร์เฉพาะลิงก์สาธารณะ ไม่รวมสูตรของคุณ",
+    "helpScaleTitle": "ปรับสัดส่วนอัตโนมัติ",
+    "helpScaleBody": "แตะปริมาณวัตถุดิบแล้วใส่จำนวนที่มี ทุกอย่างจะคำนวณตามสัดส่วนทันที",
+    "helpCheckTitle": "ขีดฆ่าที่เตรียมแล้ว",
+    "helpCheckBody": "แตะวงกลมด้านซ้ายเพื่อขีดฆ่าวัตถุดิบที่ชั่งแล้ว",
+    "helpCardsTitle": "การ์ดในเครื่อง",
+    "helpCardsBody": "สร้าง แก้ไข และทำสำเนาสูตรของคุณได้ทันที",
+    "helpWakeTitle": "กันจอดับในครัว",
+    "helpWakeBody": "ใช้ Screen Wake Lock มาตรฐาน ไม่ใช้เสียงเงียบ",
+    "helpPrivacyTitle": "ไม่อัปโหลด",
+    "helpPrivacyBody": "สูตรทั้งหมดเก็บไว้ในเบราว์เซอร์นี้เท่านั้น",
+    "uG": "ก.",
+    "uMl": "มล.",
+    "uEgg": "ฟอง",
+    "uTsp": "ชช.",
+    "uTbsp": "ชต.",
+    "uPcs": "ชิ้น",
+    "uPinch": "หยิบมือ",
+    "rSouffleTitle": "แพนเค้กซูเฟล่",
+    "rSouffleYield": "2 ที่ · ตัวอย่าง",
+    "rSouffleSteps": "ผสมไข่แดง นม แป้ง และวานิลลา ตีไข่ขาวกับน้ำตาลแล้วตะล่อมเบา ๆ ทอดไฟอ่อนปิดฝาด้านละ 4 นาที",
+    "rSconesTitle": "สโคนคลาสสิก",
+    "rSconesYield": "6 ชิ้น · ตัวอย่าง",
+    "rSconesSteps": "ขยำเนยเย็นกับของแห้ง เติมนม พับสองครั้ง ตัดเป็นชิ้นแล้วอบ 200°C นาน 15–18 นาที",
+    "rPizzaTitle": "แป้งพิซซ่าพื้นฐาน",
+    "rPizzaYield": "2 แผ่น · ตัวอย่าง",
+    "rPizzaSteps": "ละลายยีสต์กับน้ำตาลในน้ำอุ่น นวดกับแป้ง เกลือ และน้ำมัน 8 นาที พัก 60 นาที แล้วอบไฟแรง",
+    "ingEgg": "ไข่ไก่",
+    "ingMilk": "นมสด",
+    "ingCakeFlour": "แป้งเค้ก",
+    "ingApFlour": "แป้งอเนกประสงค์",
+    "ingBreadFlour": "แป้งขนมปัง",
+    "ingSugar": "น้ำตาลทราย",
+    "ingVanilla": "กลิ่นวานิลลา",
+    "ingButter": "เนยจืด",
+    "ingBakingPowder": "ผงฟู",
+    "ingSalt": "เกลือ",
+    "ingWarmWater": "น้ำอุ่น",
+    "ingYeast": "ยีสต์แห้ง",
+    "ingOliveOil": "น้ำมันมะกอก"
+  }
+};
+
+function matchLanguage(tag) {
+  if (!tag) return;
+  const [base, ...parts] = tag.toLowerCase().replaceAll('_', '-').split('-');
+  if (base === 'zh') {
+    if (parts.includes('hant')) return 'zh-TW';
+    if (parts.includes('hans')) return 'zh-CN';
+    return parts.some(part => ['tw', 'hk', 'mo'].includes(part)) ? 'zh-TW' : 'zh-CN';
+  }
+  if (Object.hasOwn(messages, base)) return base;
+}
+
+function detectLanguage(preferences, language) {
+  const primary = preferences?.[0] || language;
+  return matchLanguage(primary) || 'en';
+}
+
+if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, detectLanguage };
+</script>
+<script>
+'use strict';
+
+// Pure scaling, formatting, built-in recipes, and ingredient line parsing logic.
+// Shared between the browser app and Node unit tests (zero DOM dependency).
+const BUILTIN_RECIPES = [
+  {
+    id: 'builtin-souffle',
+    builtin: true,
+    titleKey: 'rSouffleTitle',
+    yieldKey: 'rSouffleYield',
+    stepsKey: 'rSouffleSteps',
+    ingredients: [
+      { id: 'i-eggs', nameKey: 'ingEgg', qty: 2, unitKey: 'uEgg' },
+      { id: 'i-milk', nameKey: 'ingMilk', qty: 25, unitKey: 'uMl' },
+      { id: 'i-flour', nameKey: 'ingCakeFlour', qty: 40, unitKey: 'uG' },
+      { id: 'i-sugar', nameKey: 'ingSugar', qty: 30, unitKey: 'uG' },
+      { id: 'i-vanilla', nameKey: 'ingVanilla', qty: 2, unitKey: 'uMl' },
+      { id: 'i-butter', nameKey: 'ingButter', qty: 10, unitKey: 'uG' }
+    ]
+  },
+  {
+    id: 'builtin-scones',
+    builtin: true,
+    titleKey: 'rSconesTitle',
+    yieldKey: 'rSconesYield',
+    stepsKey: 'rSconesSteps',
+    ingredients: [
+      { id: 'i-flour', nameKey: 'ingApFlour', qty: 250, unitKey: 'uG' },
+      { id: 'i-bp', nameKey: 'ingBakingPowder', qty: 12, unitKey: 'uG' },
+      { id: 'i-sugar', nameKey: 'ingSugar', qty: 35, unitKey: 'uG' },
+      { id: 'i-salt', nameKey: 'ingSalt', qty: 3, unitKey: 'uG' },
+      { id: 'i-butter', nameKey: 'ingButter', qty: 65, unitKey: 'uG' },
+      { id: 'i-milk', nameKey: 'ingMilk', qty: 125, unitKey: 'uMl' },
+      { id: 'i-egg', nameKey: 'ingEgg', qty: 1, unitKey: 'uEgg' }
+    ]
+  },
+  {
+    id: 'builtin-pizza',
+    builtin: true,
+    titleKey: 'rPizzaTitle',
+    yieldKey: 'rPizzaYield',
+    stepsKey: 'rPizzaSteps',
+    ingredients: [
+      { id: 'i-flour', nameKey: 'ingBreadFlour', qty: 300, unitKey: 'uG' },
+      { id: 'i-water', nameKey: 'ingWarmWater', qty: 195, unitKey: 'uMl' },
+      { id: 'i-yeast', nameKey: 'ingYeast', qty: 4, unitKey: 'uG' },
+      { id: 'i-salt', nameKey: 'ingSalt', qty: 6, unitKey: 'uG' },
+      { id: 'i-oil', nameKey: 'ingOliveOil', qty: 15, unitKey: 'uMl' },
+      { id: 'i-sugar', nameKey: 'ingSugar', qty: 5, unitKey: 'uG' }
+    ]
+  }
+];
+
+function roundClean(value, decimals) {
+  const factor = Math.pow(10, decimals);
+  return Math.round((value + Number.EPSILON) * factor) / factor;
+}
+
+function formatQty(value) {
+  if (!Number.isFinite(value) || value <= 0) return '0';
+  let rounded;
+  if (value >= 100) rounded = Math.round(value);
+  else if (value >= 10) rounded = roundClean(value, 1);
+  else if (value >= 0.01) rounded = roundClean(value, 2);
+  else return '<0.01';
+  return String(rounded).replace(/\.0+$|(\.\d*[1-9])0+$/, '$1');
+}
+
+function formatFactor(factor) {
+  if (!Number.isFinite(factor) || factor <= 0) return '×1.00';
+  if (factor >= 10) return '×' + roundClean(factor, 1).toFixed(1);
+  if (factor < 0.1) return '×' + roundClean(factor, 3).toFixed(3);
+  return '×' + roundClean(factor, 2).toFixed(2);
+}
+
+function computeFactor(baseQty, targetQty) {
+  if (!Number.isFinite(baseQty) || baseQty <= 0) return 1;
+  if (!Number.isFinite(targetQty) || targetQty <= 0) return 1;
+  return Math.max(0.01, Math.min(100, targetQty / baseQty));
+}
+
+function parseNumericToken(token) {
+  const clean = String(token || '').trim();
+  const frac = /^(\d+)\s*\/\s*(\d+)$/.exec(clean);
+  if (frac) {
+    const den = Number(frac[2]);
+    return den > 0 ? Number(frac[1]) / den : NaN;
+  }
+  const mixed = /^(\d+)\s+(\d+)\s*\/\s*(\d+)$/.exec(clean);
+  if (mixed) {
+    const den = Number(mixed[3]);
+    return den > 0 ? Number(mixed[1]) + Number(mixed[2]) / den : NaN;
+  }
+  const num = Number(clean);
+  return Number.isFinite(num) ? num : NaN;
+}
+
+function parseIngredientLines(text) {
+  const lines = String(text || '').split(/\r?\n/);
+  const result = [];
+  for (const raw of lines) {
+    const line = raw.trim().replace(/^[-*•·]\s*/, '');
+    if (!line) continue;
+
+    // Pattern A: "180g flour", "1/2 tsp salt", "2 eggs"
+    let m = /^(\d+\s+\d+\s*\/\s*\d+|\d+\s*\/\s*\d+|\d+(?:\.\d+)?)\s*([A-Za-z%°μ\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]{0,12})?\s+(.+)$/.exec(line);
+    if (m) {
+      const qty = parseNumericToken(m[1]);
+      if (Number.isFinite(qty) && qty >= 0) {
+        result.push({ name: m[3].trim(), qty, unit: (m[2] || '').trim() });
+        continue;
+      }
+    }
+
+    // Pattern B: "高筋麵粉 300g", "Eggs 2 pcs", "Milk 125 ml", "Salt: 3g"
+    m = /^(.+?)\s*[:：]?\s+(\d+\s+\d+\s*\/\s*\d+|\d+\s*\/\s*\d+|\d+(?:\.\d+)?)\s*(.*)$/.exec(line);
+    if (m) {
+      const qty = parseNumericToken(m[2]);
+      if (Number.isFinite(qty) && qty >= 0) {
+        result.push({ name: m[1].trim(), qty, unit: (m[3] || '').trim() });
+        continue;
+      }
+    }
+
+    // Pattern C: "鹽 少許" or plain name without numeric quantity
+    result.push({ name: line, qty: 0, unit: '' });
+  }
+  return result;
+}
+
+function makeUid(prefix) {
+  return prefix + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
+}
+
+function normalizeState(raw) {
+  const fallback = {
+    schemaVersion: 1,
+    activeId: BUILTIN_RECIPES[0].id,
+    cards: [],
+    scales: {},
+    checked: {},
+    hiddenBuiltins: []
+  };
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return fallback;
+  const hiddenBuiltins = Array.isArray(raw.hiddenBuiltins)
+    ? raw.hiddenBuiltins.filter(id => typeof id === 'string')
+    : [];
+  const cards = [];
+  if (Array.isArray(raw.cards)) {
+    for (const c of raw.cards) {
+      if (!c || typeof c !== 'object' || typeof c.id !== 'string' || typeof c.title !== 'string') continue;
+      const ingredients = Array.isArray(c.ingredients)
+        ? c.ingredients
+            .filter(it => it && typeof it === 'object' && typeof it.name === 'string')
+            .map(it => ({
+              id: typeof it.id === 'string' && it.id ? it.id : makeUid('i'),
+              name: it.name.slice(0, 80),
+              qty: Number.isFinite(Number(it.qty)) && Number(it.qty) >= 0 ? Number(it.qty) : 0,
+              unit: typeof it.unit === 'string' ? it.unit.slice(0, 20) : ''
+            }))
+        : [];
+      if (!ingredients.length) continue;
+      cards.push({
+        id: c.id.slice(0, 80),
+        builtin: false,
+        title: c.title.slice(0, 80),
+        yieldText: typeof c.yieldText === 'string' ? c.yieldText.slice(0, 60) : '',
+        steps: typeof c.steps === 'string' ? c.steps.slice(0, 1200) : '',
+        ingredients
+      });
+    }
+  }
+  const scales = {};
+  if (raw.scales && typeof raw.scales === 'object' && !Array.isArray(raw.scales)) {
+    for (const [k, v] of Object.entries(raw.scales)) {
+      if (v && typeof v === 'object' && Number.isFinite(Number(v.factor)) && Number(v.factor) > 0) {
+        scales[k] = {
+          factor: Math.max(0.01, Math.min(100, Number(v.factor))),
+          anchorId: typeof v.anchorId === 'string' ? v.anchorId : null,
+          anchorQty: Number.isFinite(Number(v.anchorQty)) ? Number(v.anchorQty) : null
+        };
+      }
+    }
+  }
+  const checked = {};
+  if (raw.checked && typeof raw.checked === 'object' && !Array.isArray(raw.checked)) {
+    for (const [k, v] of Object.entries(raw.checked)) {
+      if (Array.isArray(v)) checked[k] = v.filter(id => typeof id === 'string');
+    }
+  }
+  const activeId = typeof raw.activeId === 'string' ? raw.activeId : fallback.activeId;
+  return { schemaVersion: 1, activeId, cards, scales, checked, hiddenBuiltins };
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = {
+    BUILTIN_RECIPES,
+    formatQty,
+    formatFactor,
+    computeFactor,
+    parseIngredientLines,
+    normalizeState,
+    makeUid
+  };
+}
+</script>
+<script>
+'use strict';
+
+(() => {
+  const el = id => document.getElementById(id);
+  const LANG_KEY = 'recipe-scale.language';
+  const DATA_KEY = 'recipe-scale.data.v1';
+
+  const language = el('language');
+  const helpDialog = el('helpDialog');
+  const scaleDialog = el('scaleDialog');
+  const editorDialog = el('editorDialog');
+
+  // Safe global error escape hatch (never leave a blank/stuck UI)
+  function showErrorBanner() {
+    const banner = el('errorBanner');
+    if (banner) banner.hidden = false;
+  }
+  window.addEventListener('error', showErrorBanner);
+  window.addEventListener('unhandledrejection', showErrorBanner);
+  el('reloadApp').onclick = () => {
+    const banner = el('errorBanner');
+    if (banner) banner.hidden = true;
+    try { render(); } catch { location.replace(location.href); }
+  };
+
+  // Language selection follows webapp-kit priority rules strictly
+  let choice = matchLanguage(new URLSearchParams(location.search).get('lang'));
+  try { choice ||= matchLanguage(localStorage.getItem(LANG_KEY)); } catch {}
+
+  el('version').textContent = RELEASE + ' · Beta';
+  language.add(new Option('', 'auto'));
+  for (const [code, text] of Object.entries(messages)) {
+    language.add(new Option(text.name, code));
+  }
+
+  // Load persisted recipe state safely with corruption recovery
+  let state = normalizeState(null);
+  let storageCorrupted = false;
+  try {
+    const raw = localStorage.getItem(DATA_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        state = normalizeState(parsed);
+      } else {
+        storageCorrupted = true;
+      }
+    }
+  } catch {
+    storageCorrupted = true;
+    state = normalizeState(null);
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(DATA_KEY, JSON.stringify(state));
+    } catch { /* Private browsing or quota exceeded: continue in memory */ }
+  }
+
+  function currentLang() {
+    return choice || detectLanguage(navigator.languages, navigator.language);
+  }
+
+  function dict() {
+    return messages[currentLang()] || messages.en;
+  }
+
+  function formatMsg(template, vars) {
+    return String(template || '').replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ''));
+  }
+
+  function allCards() {
+    const hidden = new Set(state.hiddenBuiltins);
+    const builtins = BUILTIN_RECIPES.filter(r => !hidden.has(r.id));
+    return [...builtins, ...state.cards];
+  }
+
+  function resolveCard(card) {
+    const t = dict();
+    if (card.builtin) {
+      return {
+        id: card.id,
+        builtin: true,
+        title: t[card.titleKey] || card.titleKey,
+        yieldText: t[card.yieldKey] || '',
+        steps: t[card.stepsKey] || '',
+        ingredients: card.ingredients.map(it => ({
+          id: it.id,
+          name: t[it.nameKey] || it.nameKey,
+          qty: it.qty,
+          unit: t[it.unitKey] || ''
+        }))
+      };
+    }
+    return card;
+  }
+
+  function getActiveCard() {
+    const list = allCards();
+    if (!list.length) return null;
+    const found = list.find(c => c.id === state.activeId);
+    if (found) return resolveCard(found);
+    state.activeId = list[0].id;
+    return resolveCard(list[0]);
+  }
+
+  // Toast with optional Undo action (fixed overlay, zero layout shift)
+  let toastTimer = null;
+  let undoHandler = null;
+  function showToast(text, onUndo = null, duration = 1800) {
+    const box = el('toast');
+    const undoBtn = el('toastUndo');
+    el('toastText').textContent = text;
+    undoHandler = onUndo;
+    undoBtn.hidden = !onUndo;
+    box.hidden = false;
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      box.hidden = true;
+      undoHandler = null;
+    }, onUndo ? Math.max(duration, 4200) : duration);
+  }
+  el('toastUndo').onclick = () => {
+    const fn = undoHandler;
+    undoHandler = null;
+    el('toast').hidden = true;
+    if (toastTimer) clearTimeout(toastTimer);
+    if (fn) fn();
+  };
+
+  // Wake Lock API only (never silent audio!)
+  let wakeLock = null;
+  let wakeDesired = false;
+  function updateWakeUI() {
+    const t = dict();
+    const btn = el('wakeToggle');
+    const active = Boolean(wakeLock);
+    btn.setAttribute('aria-pressed', String(active));
+    el('wakeLabel').textContent = active ? t.wakeOn : t.wakeOff;
+  }
+  async function requestWakeLock(quiet = false) {
+    const t = dict();
+    if (!('wakeLock' in navigator) || typeof navigator.wakeLock?.request !== 'function') {
+      wakeDesired = false;
+      if (!quiet) showToast(t.wakeUnsupported, null, 2400);
+      updateWakeUI();
+      return;
+    }
+    try {
+      const sentinel = await navigator.wakeLock.request('screen');
+      wakeLock = sentinel;
+      sentinel.addEventListener('release', () => {
+        if (wakeLock === sentinel) wakeLock = null;
+        updateWakeUI();
+      });
+    } catch {
+      wakeLock = null;
+      if (!quiet) {
+        wakeDesired = false;
+        showToast(t.wakeFailed, null, 2400);
+      }
+    }
+    updateWakeUI();
+  }
+  async function releaseWakeLock() {
+    wakeDesired = false;
+    const old = wakeLock;
+    wakeLock = null;
+    if (old) {
+      try { await old.release(); } catch {}
+    }
+    updateWakeUI();
+  }
+  el('wakeToggle').onclick = () => {
+    if (wakeLock || wakeDesired) releaseWakeLock();
+    else {
+      wakeDesired = true;
+      requestWakeLock(false);
+    }
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && wakeDesired && !wakeLock) {
+      requestWakeLock(true);
+    }
+  });
+
+  // Render tabs & active recipe card
+  function createSvgCheck() {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', 'M5 12.5l4.2 4.2L19 7');
+    svg.appendChild(path);
+    return svg;
+  }
+
+  function renderTabs(activeId) {
+    const bar = el('cardTabs');
+    bar.replaceChildren();
+    const list = allCards();
+    for (const raw of list) {
+      const card = resolveCard(raw);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.role = 'tab';
+      btn.className = 'tab-btn';
+      btn.setAttribute('aria-selected', String(card.id === activeId));
+      btn.textContent = card.title;
+      btn.onclick = () => {
+        state.activeId = card.id;
+        saveState();
+        render();
+        bar.querySelector('[aria-selected="true"]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+      };
+      bar.appendChild(btn);
+    }
+  }
+
+  function render() {
+    const t = dict();
+    const warn = el('storageWarn');
+    if (storageCorrupted) {
+      warn.textContent = t.storageWarn;
+      warn.hidden = false;
+    } else {
+      warn.hidden = true;
+    }
+
+    const active = getActiveCard();
+    renderTabs(active ? active.id : null);
+
+    if (!active) {
+      el('emptyState').hidden = false;
+      el('cardStack').hidden = true;
+      return;
+    }
+    el('emptyState').hidden = true;
+    el('cardStack').hidden = false;
+
+    const scaleInfo = state.scales[active.id] || { factor: 1, anchorId: null, anchorQty: null };
+    const factor = scaleInfo.factor || 1;
+    const isScaled = Math.abs(factor - 1) > 0.001;
+    const checkedSet = new Set(state.checked[active.id] || []);
+
+    el('cardTitle').textContent = active.title;
+    el('cardYield').textContent = active.yieldText || '';
+    el('cardYield').hidden = !active.yieldText;
+    el('factorReadout').textContent = formatFactor(factor);
+
+    const anchorIng = scaleInfo.anchorId
+      ? active.ingredients.find(it => it.id === scaleInfo.anchorId)
+      : null;
+    if (isScaled && anchorIng && scaleInfo.anchorQty !== null) {
+      const qtyStr = formatQty(scaleInfo.anchorQty) + (anchorIng.unit ? ' ' + anchorIng.unit : '');
+      el('anchorCaption').textContent = formatMsg(t.anchorHint, { name: anchorIng.name, qty: qtyStr });
+    } else if (isScaled) {
+      el('anchorCaption').textContent = formatFactor(factor);
+    } else {
+      el('anchorCaption').textContent = t.scaleBase;
+    }
+
+    el('resetScale').hidden = !isScaled;
+    for (const chip of document.querySelectorAll('.ratio-chip')) {
+      const f = Number(chip.dataset.factor);
+      chip.classList.toggle('is-active', Math.abs(factor - f) < 0.005);
+    }
+
+    const listEl = el('ingredientList');
+    listEl.replaceChildren();
+    let doneCount = 0;
+
+    for (const ing of active.ingredients) {
+      const isChecked = checkedSet.has(ing.id);
+      if (isChecked) doneCount++;
+      const isAnchor = Boolean(isScaled && scaleInfo.anchorId === ing.id);
+
+      const li = document.createElement('li');
+      li.className = 'ing-row' + (isChecked ? ' is-checked' : '') + (isAnchor ? ' is-anchor' : '');
+
+      const checkBtn = document.createElement('button');
+      checkBtn.type = 'button';
+      checkBtn.className = 'ing-check';
+      checkBtn.setAttribute('aria-pressed', String(isChecked));
+      checkBtn.setAttribute('aria-label', ing.name);
+      const circle = document.createElement('span');
+      circle.className = 'check-circle';
+      circle.appendChild(createSvgCheck());
+      checkBtn.appendChild(circle);
+      checkBtn.onclick = () => toggleCheck(active.id, ing.id);
+
+      const nameWrap = document.createElement('div');
+      nameWrap.className = 'ing-name-wrap';
+      const nameSpan = document.createElement('span');
+      nameSpan.className = 'ing-name';
+      nameSpan.textContent = ing.name;
+      nameWrap.appendChild(nameSpan);
+      if (isAnchor) {
+        const badge = document.createElement('span');
+        badge.className = 'anchor-tag';
+        badge.textContent = t.anchorLabel;
+        nameWrap.appendChild(badge);
+      }
+
+      li.append(checkBtn, nameWrap);
+
+      if (ing.qty > 0) {
+        const scaled = ing.qty * factor;
+        const qtyBtn = document.createElement('button');
+        qtyBtn.type = 'button';
+        qtyBtn.className = 'ing-qty-btn';
+        qtyBtn.setAttribute('dir', 'ltr');
+        const numSpan = document.createElement('span');
+        numSpan.textContent = formatQty(scaled);
+        qtyBtn.appendChild(numSpan);
+        if (ing.unit) {
+          const uSpan = document.createElement('span');
+          uSpan.className = 'ing-unit';
+          uSpan.textContent = ing.unit;
+          qtyBtn.appendChild(uSpan);
+        }
+        qtyBtn.setAttribute('aria-label', ing.name + ' ' + formatQty(scaled) + (ing.unit ? ' ' + ing.unit : ''));
+        qtyBtn.onclick = () => openScaleDialog(active, ing, scaled);
+        li.appendChild(qtyBtn);
+      } else {
+        const staticSpan = document.createElement('span');
+        staticSpan.className = 'ing-qty-static';
+        staticSpan.textContent = ing.unit || t.uPinch;
+        li.appendChild(staticSpan);
+      }
+
+      listEl.appendChild(li);
+    }
+
+    el('prepProgress').textContent = doneCount > 0
+      ? formatMsg(t.doneCount, { done: doneCount, total: active.ingredients.length })
+      : '';
+    el('clearChecks').hidden = doneCount === 0;
+
+    const stepsPanel = el('stepsPanel');
+    if (active.steps) {
+      stepsPanel.hidden = false;
+      el('stepsText').textContent = active.steps;
+    } else {
+      stepsPanel.hidden = true;
+      stepsPanel.open = false;
+    }
+
+    updateWakeUI();
+  }
+
+  function toggleCheck(cardId, ingId) {
+    const arr = Array.isArray(state.checked[cardId]) ? [...state.checked[cardId]] : [];
+    const idx = arr.indexOf(ingId);
+    if (idx >= 0) arr.splice(idx, 1);
+    else arr.push(ingId);
+    state.checked[cardId] = arr;
+    saveState();
+    render();
+  }
+
+  el('clearChecks').onclick = () => {
+    const active = getActiveCard();
+    if (!active) return;
+    const prev = [...(state.checked[active.id] || [])];
+    if (!prev.length) return;
+    state.checked[active.id] = [];
+    saveState();
+    render();
+    showToast(dict().checksCleared, () => {
+      state.checked[active.id] = prev;
+      saveState();
+      render();
+    });
+  };
+
+  // Quick ratio chips & reset
+  for (const chip of document.querySelectorAll('.ratio-chip')) {
+    chip.onclick = () => {
+      const active = getActiveCard();
+      if (!active) return;
+      const f = Number(chip.dataset.factor);
+      if (Math.abs(f - 1) < 0.001) delete state.scales[active.id];
+      else state.scales[active.id] = { factor: f, anchorId: null, anchorQty: null };
+      saveState();
+      render();
+    };
+  }
+
+  el('resetScale').onclick = () => {
+    const active = getActiveCard();
+    if (!active) return;
+    delete state.scales[active.id];
+    saveState();
+    render();
+  };
+
+  // Copy scaled recipe as clean plain text
+  async function copyText(text, okMsg) {
+    const t = dict();
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        showToast(okMsg || t.copied);
+        return true;
+      }
+    } catch {}
+    // Fallback textarea copy
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      if (ok) {
+        showToast(okMsg || t.copied);
+        return true;
+      }
+    } catch {}
+    return false;
+  }
+
+  el('copyRecipe').onclick = async () => {
+    const active = getActiveCard();
+    if (!active) return;
+    const scaleInfo = state.scales[active.id] || { factor: 1 };
+    const factor = scaleInfo.factor || 1;
+    const lines = [active.title + ' (' + formatFactor(factor) + ')'];
+    for (const ing of active.ingredients) {
+      if (ing.qty > 0) {
+        lines.push('- ' + ing.name + ': ' + formatQty(ing.qty * factor) + (ing.unit ? ' ' + ing.unit : ''));
+      } else {
+        lines.push('- ' + ing.name + (ing.unit ? ': ' + ing.unit : ''));
+      }
+    }
+    if (active.steps) lines.push('', active.steps);
+    const ok = await copyText(lines.join('\n'), dict().recipeCopied);
+    if (!ok) showToast(dict().copyFailed, null, 2400);
+  };
+
+  // Share tool URL inside Help dialog (R053 — never includes user recipes!)
+  function publicToolUrl() {
+    if (location.protocol === 'https:' || location.protocol === 'http:') {
+      return location.origin + location.pathname;
+    }
+    return 'https://peterkuo.github.io/recipe-scale/';
+  }
+
+  el('shareApp').onclick = async () => {
+    const t = dict();
+    const url = publicToolUrl();
+    const fallback = el('shareUrlFallback');
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: t.appTitle, url });
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    const ok = await copyText(url, t.copied);
+    if (!ok) {
+      fallback.value = url;
+      fallback.hidden = false;
+      fallback.focus();
+      fallback.select();
+      showToast(t.copyFailed, null, 2400);
+    }
+  };
+
+  // Quick scale dialog
+  let scalingTarget = null;
+  function openScaleDialog(card, ing, currentScaled) {
+    const t = dict();
+    scalingTarget = { cardId: card.id, ing };
+    el('scaleIngName').textContent = ing.name;
+    const baseStr = formatQty(ing.qty) + (ing.unit ? ' ' + ing.unit : '');
+    el('scaleBaseInfo').textContent = formatMsg(t.scaleCurrentBase, { qty: baseStr });
+    el('scaleInput').value = formatQty(currentScaled);
+    el('scaleUnit').textContent = ing.unit || '';
+    el('scaleError').hidden = true;
+    scaleDialog.showModal();
+    setTimeout(() => {
+      el('scaleInput').focus();
+      el('scaleInput').select();
+    }, 30);
+  }
+  el('scaleClose').onclick = () => scaleDialog.close();
+  el('scaleCancel').onclick = () => scaleDialog.close();
+
+  function stepScaleInput(delta) {
+    const cur = Number(el('scaleInput').value);
+    const step = cur >= 100 ? 10 : cur >= 20 ? 5 : cur >= 5 ? 1 : 0.5;
+    const base = Number.isFinite(cur) && cur > 0 ? cur : (scalingTarget?.ing.qty || 1);
+    const next = Math.max(0.1, Math.round((base + delta * step) * 100) / 100);
+    el('scaleInput').value = formatQty(next);
+    el('scaleError').hidden = true;
+  }
+  el('scaleMinus').onclick = () => stepScaleInput(-1);
+  el('scalePlus').onclick = () => stepScaleInput(1);
+
+  el('scaleForm').onsubmit = event => {
+    event.preventDefault();
+    if (!scalingTarget) return;
+    const val = Number(el('scaleInput').value);
+    if (!Number.isFinite(val) || val <= 0) {
+      el('scaleError').textContent = dict().scaleInvalid;
+      el('scaleError').hidden = false;
+      return;
+    }
+    const factor = computeFactor(scalingTarget.ing.qty, val);
+    state.scales[scalingTarget.cardId] = {
+      factor,
+      anchorId: scalingTarget.ing.id,
+      anchorQty: val
+    };
+    saveState();
+    scaleDialog.close();
+    render();
+  };
+
+  // Recipe card editor dialog
+  let editingCard = null;
+  let deleteArmed = false;
+
+  function addEditorRow(data = { name: '', qty: '', unit: '' }) {
+    const t = dict();
+    const row = document.createElement('div');
+    row.className = 'editor-row';
+
+    const nameIn = document.createElement('input');
+    nameIn.type = 'text';
+    nameIn.dataset.col = 'name';
+    nameIn.maxLength = 80;
+    nameIn.placeholder = t.colName;
+    nameIn.value = data.name || '';
+    nameIn.setAttribute('aria-label', t.colName);
+
+    const qtyIn = document.createElement('input');
+    qtyIn.type = 'number';
+    qtyIn.inputMode = 'decimal';
+    qtyIn.step = 'any';
+    qtyIn.min = '0';
+    qtyIn.dataset.col = 'qty';
+    qtyIn.placeholder = t.colQty;
+    qtyIn.value = data.qty === 0 || data.qty === '' || data.qty === null || data.qty === undefined ? '' : String(data.qty);
+    qtyIn.setAttribute('aria-label', t.colQty);
+
+    const unitIn = document.createElement('input');
+    unitIn.type = 'text';
+    unitIn.dataset.col = 'unit';
+    unitIn.maxLength = 20;
+    unitIn.placeholder = t.colUnit;
+    unitIn.value = data.unit || '';
+    unitIn.setAttribute('aria-label', t.colUnit);
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'row-del-btn';
+    delBtn.textContent = '×';
+    delBtn.setAttribute('aria-label', t.removeRow);
+    delBtn.onclick = () => {
+      if (el('editorRows').children.length > 1) row.remove();
+      else {
+        nameIn.value = '';
+        qtyIn.value = '';
+        unitIn.value = '';
+      }
+    };
+
+    row.append(nameIn, qtyIn, unitIn, delBtn);
+    el('editorRows').appendChild(row);
+  }
+
+  function openEditor(card = null) {
+    const t = dict();
+    editingCard = card;
+    deleteArmed = false;
+    el('editorTitle').textContent = card ? t.editorEditTitle : t.editorNewTitle;
+    el('fieldTitle').value = card ? card.title : '';
+    el('fieldYield').value = card ? (card.yieldText || '') : '';
+    el('fieldSteps').value = card ? (card.steps || '') : '';
+    el('importText').value = '';
+    el('importText').placeholder = t.importPlaceholder;
+    el('importBox').hidden = true;
+    el('importError').hidden = true;
+    el('editorError').hidden = true;
+
+    const delBtn = el('deleteCardBtn');
+    const dupBtn = el('duplicateCardBtn');
+    delBtn.hidden = !card;
+    dupBtn.hidden = !card;
+    delBtn.textContent = t.deleteCard;
+    delBtn.classList.remove('is-armed');
+
+    el('editorRows').replaceChildren();
+    if (card && card.ingredients.length) {
+      for (const ing of card.ingredients) addEditorRow(ing);
+    } else {
+      addEditorRow();
+      addEditorRow();
+      addEditorRow();
+    }
+    editorDialog.showModal();
+  }
+
+  el('newCard').onclick = () => openEditor(null);
+  el('emptyNew').onclick = () => openEditor(null);
+  el('editCard').onclick = () => {
+    const active = getActiveCard();
+    if (active) openEditor(active);
+  };
+  el('editorClose').onclick = () => editorDialog.close();
+  el('addRowBtn').onclick = () => addEditorRow();
+
+  el('toggleImport').onclick = () => {
+    el('importBox').hidden = !el('importBox').hidden;
+    el('importError').hidden = true;
+  };
+
+  el('importBtn').onclick = () => {
+    const parsed = parseIngredientLines(el('importText').value);
+    if (!parsed.length) {
+      el('importError').textContent = dict().importEmpty;
+      el('importError').hidden = false;
+      return;
+    }
+    // Remove untouched empty starter rows before appending parsed items
+    for (const row of [...el('editorRows').children]) {
+      const n = row.querySelector('[data-col="name"]').value.trim();
+      const q = row.querySelector('[data-col="qty"]').value.trim();
+      if (!n && !q) row.remove();
+    }
+    for (const item of parsed) addEditorRow(item);
+    el('importText').value = '';
+    el('importBox').hidden = true;
+    el('importError').hidden = true;
+  };
+
+  function collectEditorCard() {
+    const t = dict();
+    const title = el('fieldTitle').value.trim();
+    if (!title) return { error: t.needTitle };
+    const ingredients = [];
+    for (const row of el('editorRows').children) {
+      const name = row.querySelector('[data-col="name"]').value.trim();
+      const rawQty = row.querySelector('[data-col="qty"]').value.trim();
+      const unit = row.querySelector('[data-col="unit"]').value.trim();
+      if (!name) continue;
+      const qtyNum = rawQty === '' ? 0 : Number(rawQty);
+      ingredients.push({
+        id: makeUid('i'),
+        name,
+        qty: Number.isFinite(qtyNum) && qtyNum > 0 ? qtyNum : 0,
+        unit
+      });
+    }
+    if (!ingredients.length) return { error: t.needIngredient };
+    return {
+      card: {
+        title,
+        yieldText: el('fieldYield').value.trim(),
+        steps: el('fieldSteps').value.trim(),
+        ingredients
+      }
+    };
+  }
+
+  el('editorForm').onsubmit = event => {
+    event.preventDefault();
+    const res = collectEditorCard();
+    if (res.error) {
+      el('editorError').textContent = res.error;
+      el('editorError').hidden = false;
+      return;
+    }
+    if (editingCard && !editingCard.builtin) {
+      const idx = state.cards.findIndex(c => c.id === editingCard.id);
+      if (idx >= 0) {
+        state.cards[idx] = { id: editingCard.id, builtin: false, ...res.card };
+        delete state.scales[editingCard.id];
+        state.activeId = editingCard.id;
+      }
+    } else if (editingCard && editingCard.builtin) {
+      // Editing a starter card converts it into a customized local card while keeping slot clean
+      const newId = makeUid('card');
+      state.cards.push({ id: newId, builtin: false, ...res.card });
+      if (!state.hiddenBuiltins.includes(editingCard.id)) state.hiddenBuiltins.push(editingCard.id);
+      delete state.scales[editingCard.id];
+      state.activeId = newId;
+    } else {
+      const newId = makeUid('card');
+      state.cards.push({ id: newId, builtin: false, ...res.card });
+      state.activeId = newId;
+    }
+    storageCorrupted = false;
+    saveState();
+    editorDialog.close();
+    render();
+  };
+
+  el('duplicateCardBtn').onclick = () => {
+    const res = collectEditorCard();
+    if (res.error) {
+      el('editorError').textContent = res.error;
+      el('editorError').hidden = false;
+      return;
+    }
+    const newId = makeUid('card');
+    state.cards.push({ id: newId, builtin: false, ...res.card });
+    state.activeId = newId;
+    saveState();
+    editorDialog.close();
+    render();
+  };
+
+  el('deleteCardBtn').onclick = () => {
+    const t = dict();
+    if (!editingCard) return;
+    if (!deleteArmed) {
+      deleteArmed = true;
+      el('deleteCardBtn').textContent = t.deleteConfirm;
+      el('deleteCardBtn').classList.add('is-armed');
+      return;
+    }
+    if (editingCard.builtin) {
+      if (!state.hiddenBuiltins.includes(editingCard.id)) state.hiddenBuiltins.push(editingCard.id);
+    } else {
+      state.cards = state.cards.filter(c => c.id !== editingCard.id);
+    }
+    delete state.scales[editingCard.id];
+    delete state.checked[editingCard.id];
+    const remaining = allCards();
+    state.activeId = remaining.length ? remaining[0].id : '';
+    saveState();
+    editorDialog.close();
+    render();
+  };
+
+  el('restoreBuiltins').onclick = () => {
+    state.hiddenBuiltins = [];
+    state.activeId = BUILTIN_RECIPES[0].id;
+    storageCorrupted = false;
+    saveState();
+    render();
+  };
+
+  // Translation & language switching
+  function translate() {
+    const code = currentLang();
+    const t = messages[code] || messages.en;
+    document.documentElement.lang = code;
+    document.documentElement.dir = code === 'ar' ? 'rtl' : 'ltr';
+    document.title = t.appTitle;
+    language.options[0].textContent = t.auto;
+    language.value = choice || 'auto';
+    el('language').setAttribute('aria-label', t.language);
+    el('help').setAttribute('aria-label', t.help);
+    el('close').setAttribute('aria-label', t.close);
+    el('scaleClose').setAttribute('aria-label', t.close);
+    el('editorClose').setAttribute('aria-label', t.close);
+    el('newCard').setAttribute('aria-label', t.newCard);
+    for (const node of document.querySelectorAll('[data-text]')) {
+      const key = node.dataset.text;
+      if (t[key]) node.textContent = t[key];
+    }
+    const fb = el('feedback');
+    if (fb) {
+      const ver = typeof RELEASE === 'string' ? RELEASE : '';
+      const params = new URLSearchParams({ app: 'recipe-scale', v: ver, lang: code });
+      fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
+    }
+    render();
+  }
+
+  language.onchange = () => {
+    choice = matchLanguage(language.value);
+    try {
+      if (choice) localStorage.setItem(LANG_KEY, choice);
+      else localStorage.removeItem(LANG_KEY);
+    } catch {}
+    if (location.protocol !== 'file:') {
+      const url = new URL(location.href);
+      url.searchParams.delete('lang');
+      history.replaceState(null, '', url);
+    }
+    translate();
+  };
+
+  window.addEventListener('languagechange', () => {
+    if (!choice) translate();
+  });
+
+  // Unified shortcuts: ? opens help, Esc closes dialog
+  el('help').onclick = () => {
+    el('shareUrlFallback').hidden = true;
+    helpDialog.showModal();
+  };
+  document.addEventListener('keydown', event => {
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+    const tag = event.target?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (event.key === '?' && !helpDialog.open && !scaleDialog.open && !editorDialog.open) {
+      event.preventDefault();
+      el('shareUrlFallback').hidden = true;
+      helpDialog.showModal();
+    }
+  });
+
+  translate();
+})();
+</script>
+</body>
+</html>

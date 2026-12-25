@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#ece7dc">
+  <meta name="description" content="Recipe Scale — tactile offline recipe card scaler. Tap any ingredient amount to rescale the whole card proportionally.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Recipe Scale">
+  <meta property="og:description" content="Tap any ingredient amount to rescale the whole recipe card proportionally. 100% offline, zero uploads.">
+  <title>Recipe Scale</title>
+  <!-- web:head -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./version.js"></script>
+  <script defer src="./locales.js"></script>
+  <script defer src="./recipes.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./download.js"></script>
+  <script defer src="./versions.js"></script>
+  <!-- /web:head -->
+</head>
+<body>
+  <div id="errorBanner" class="error-banner" role="alert" hidden>
+    <span data-text="errorBanner">Something went wrong. Your data stays on this device.</span>
+    <button id="reloadApp" type="button" data-text="reload">Reload</button>
+  </div>
+
+  <main>
+    <header class="topbar">
+      <div class="brand-row">
+        <strong id="appTitle" data-text="appTitle">Recipe Scale</strong>
+        <span class="ver-group" dir="ltr"><small id="version"></small><small class="byline">by TaiOne</small></span>
+      </div>
+      <div class="header-actions">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <div class="tabs-bar" aria-label="Recipe cards">
+      <div id="cardTabs" class="card-tabs" role="tablist"></div>
+      <button id="newCard" type="button" class="tab-add" aria-label="New card">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        <span data-text="newCard">New card</span>
+      </button>
+    </div>
+
+    <div id="storageWarn" class="inline-notice" role="status" hidden></div>
+
+    <section id="emptyState" class="empty-card" hidden>
+      <h1 data-text="emptyTitle">No recipe cards yet</h1>
+      <p data-text="emptyHint">Create your own card or restore the 3 classic starter cards.</p>
+      <div class="empty-actions">
+        <button id="emptyNew" type="button" class="btn-primary" data-text="newCard">New card</button>
+        <button id="restoreBuiltins" type="button" class="btn-secondary" data-text="restoreBuiltins">Restore 3 starter cards</button>
+      </div>
+    </section>
+
+    <div id="cardStack" class="card-stack">
+      <article id="recipeCard" class="recipe-card">
+        <div class="card-head">
+          <div class="card-title-group">
+            <h1 id="cardTitle"></h1>
+            <p id="cardYield" class="card-yield"></p>
+          </div>
+          <div class="factor-box">
+            <output id="factorReadout" class="factor-readout" dir="ltr">×1.00</output>
+            <span id="anchorCaption" class="anchor-caption" dir="auto"></span>
+          </div>
+        </div>
+
+        <div class="ratio-strip">
+          <div class="ratio-chips" role="group" aria-label="Quick scale">
+            <button type="button" class="ratio-chip" data-factor="0.5">½×</button>
+            <button type="button" class="ratio-chip" data-factor="1">1×</button>
+            <button type="button" class="ratio-chip" data-factor="1.5">1.5×</button>
+            <button type="button" class="ratio-chip" data-factor="2">2×</button>
+          </div>
+          <button id="resetScale" type="button" class="btn-text" data-text="resetScale" hidden>Reset ×1</button>
+        </div>
+
+        <p class="scale-hint">
+          <span data-text="scaleHelp">Tap any ingredient amount to rescale the whole card.</span>
+          <span id="prepProgress" class="prep-progress" dir="ltr"></span>
+        </p>
+
+        <ul id="ingredientList" class="ingredient-list"></ul>
+
+        <details id="stepsPanel" class="steps-panel">
+          <summary data-text="stepsSummary">Method notes</summary>
+          <p id="stepsText" class="steps-text"></p>
+        </details>
+
+        <div class="card-footer">
+          <div class="footer-primary">
+            <button id="wakeToggle" type="button" class="btn-tool" aria-pressed="false">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+              <span id="wakeLabel" data-text="wakeOff">Keep awake</span>
+            </button>
+            <button id="copyRecipe" type="button" class="btn-tool">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              <span data-text="copyRecipe">Copy recipe</span>
+            </button>
+          </div>
+          <div class="footer-secondary">
+            <button id="clearChecks" type="button" class="btn-tool btn-quiet" data-text="clearChecks" hidden>Clear marks</button>
+            <button id="editCard" type="button" class="btn-tool btn-quiet">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+              <span data-text="editCard">Edit</span>
+            </button>
+          </div>
+        </div>
+      </article>
+    </div>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true" hidden>
+    <span id="toastText"></span>
+    <button id="toastUndo" type="button" class="toast-undo" data-text="undo" hidden>Undo</button>
+  </div>
+
+  <!-- Quick scale dialog when tapping any ingredient quantity -->
+  <dialog id="scaleDialog" aria-labelledby="scaleDialogTitle">
+    <form id="scaleForm" class="dialog-form" novalidate>
+      <div class="dialog-head">
+        <h2 id="scaleDialogTitle" data-text="scaleDialogTitle">Set what you have</h2>
+        <button id="scaleClose" type="button" class="icon-close" aria-label="Close">×</button>
+      </div>
+      <p id="scaleIngName" class="scale-ing-name"></p>
+      <p id="scaleBaseInfo" class="muted-note"></p>
+      <div class="scale-input-row">
+        <button id="scaleMinus" type="button" class="step-btn" aria-label="−">−</button>
+        <input id="scaleInput" type="number" inputmode="decimal" step="any" min="0.01" aria-labelledby="scaleIngName">
+        <span id="scaleUnit" class="scale-unit"></span>
+        <button id="scalePlus" type="button" class="step-btn" aria-label="+">+</button>
+      </div>
+      <p id="scaleError" class="field-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button id="scaleCancel" type="button" class="btn-secondary" data-text="scaleCancel">Cancel</button>
+        <button type="submit" class="btn-primary" data-text="scaleApply">Rescale card</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Create / Edit recipe card dialog -->
+  <dialog id="editorDialog" class="dialog-wide" aria-labelledby="editorTitle">
+    <form id="editorForm" class="dialog-form" novalidate>
+      <div class="dialog-head">
+        <h2 id="editorTitle" data-text="editorNewTitle">New recipe card</h2>
+        <button id="editorClose" type="button" class="icon-close" aria-label="Close">×</button>
+      </div>
+
+      <label class="field">
+        <span data-text="fieldTitle">Card title</span>
+        <input id="fieldTitle" type="text" maxlength="80" autocomplete="off">
+      </label>
+
+      <label class="field">
+        <span data-text="fieldYield">Yield note (optional)</span>
+        <input id="fieldYield" type="text" maxlength="60" autocomplete="off">
+      </label>
+
+      <div class="field">
+        <div class="field-head-row">
+          <span data-text="fieldIngredients">Ingredients &amp; base amounts</span>
+          <button id="toggleImport" type="button" class="btn-text" data-text="importToggle">Paste ingredient lines</button>
+        </div>
+
+        <div id="importBox" class="import-box" hidden>
+          <textarea id="importText" rows="4"></textarea>
+          <div class="import-actions">
+            <span id="importError" class="field-error" hidden></span>
+            <button id="importBtn" type="button" class="btn-secondary" data-text="importBtn">Parse &amp; add</button>
+          </div>
+        </div>
+
+        <div class="ing-col-heads" aria-hidden="true">
+          <span data-text="colName">Ingredient</span>
+          <span data-text="colQty">Qty</span>
+          <span data-text="colUnit">Unit</span>
+          <span></span>
+        </div>
+        <div id="editorRows" class="editor-rows"></div>
+        <button id="addRowBtn" type="button" class="btn-secondary btn-add-row">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          <span data-text="addRow">Add row</span>
+        </button>
+      </div>
+
+      <label class="field">
+        <span data-text="fieldSteps">Method notes (optional)</span>
+        <textarea id="fieldSteps" rows="3" maxlength="1200"></textarea>
+      </label>
+
+      <p id="editorError" class="field-error" role="alert" hidden></p>
+
+      <div class="dialog-actions dialog-actions-split">
+        <div class="dialog-actions-left">
+          <button id="deleteCardBtn" type="button" class="btn-danger-ghost" data-text="deleteCard" hidden>Delete card</button>
+          <button id="duplicateCardBtn" type="button" class="btn-secondary" data-text="duplicateCard" hidden>Duplicate</button>
+        </div>
+        <div class="dialog-actions-right">
+          <button type="submit" class="btn-primary" data-text="saveCard">Save card</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Help & Settings dialog -->
+  <dialog id="helpDialog" aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" class="icon-close" aria-label="Close">×</button>
+    </form>
+
+    <div class="help-share-box">
+      <button id="shareApp" type="button" class="btn-primary btn-share">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg>
+        <span data-text="shareApp">Share this tool</span>
+      </button>
+      <p class="muted-note" data-text="helpShareHint">Shares only the public tool link, never your saved cards.</p>
+      <input id="shareUrlFallback" type="text" readonly class="share-fallback" hidden>
+    </div>
+
+    <div class="help-sections">
+      <p><strong data-text="helpScaleTitle">Anchor scaling.</strong> <span data-text="helpScaleBody"></span></p>
+      <p><strong data-text="helpCheckTitle">Cross off prep.</strong> <span data-text="helpCheckBody"></span></p>
+      <p><strong data-text="helpCardsTitle">Local recipe cards.</strong> <span data-text="helpCardsBody"></span></p>
+      <p><strong data-text="helpWakeTitle">Kitchen wake lock.</strong> <span data-text="helpWakeBody"></span></p>
+      <p><strong data-text="helpPrivacyTitle">Zero uploads.</strong> <span data-text="helpPrivacyBody"></span></p>
+    </div>
+
+    <!-- web:install -->
+    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+    <p data-text="browserUpdates"></p>
+    <span id="updateStatus" role="status"></span>
+    <a id="offline" href="./offline.html" download="recipe-scale.html">
+      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+    </a>
+    <p data-text="downloadHelp"></p>
+    <details id="versions">
+      <summary data-text="pastTitle">Version history</summary>
+      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+      <p data-text="pastHint"></p>
+      <p id="versionNotice" role="status" hidden></p>
+      <ul id="pastVersions"></ul>
+      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+    </details>
+    <h3>iPhone / iPad</h3>
+    <p data-text="installApple"></p>
+    <h3>Android</h3>
+    <p data-text="installAndroid"></p>
+    <!-- /web:install -->
+
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=recipe-scale&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">More apps by TaiOne ↗</a>
+        <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
+      </div>
+    </footer>
+  </dialog>
+</body>
+</html>
