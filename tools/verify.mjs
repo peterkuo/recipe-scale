@@ -32,13 +32,22 @@ test('scaling math, clean formatting, parsing and state normalization', () => {
   assert.equal(formatFactor(1.5), '×1.50');
   assert.equal(formatFactor(12.34), '×12.3');
 
-  const parsed = parseIngredientLines('高筋麵粉 300g\n1/2 tsp salt\n2 eggs\n鹽 少許\n\n- Warm water 195 ml');
-  assert.equal(parsed.length, 5);
+  const parsed = parseIngredientLines(
+    '高筋麵粉 300g\n1/2 tsp salt\n2 eggs\n鹽 少許\n\n- Warm water 195 ml\n' +
+    '200g高筋麵粉\n高筋麵粉200g\n2顆雞蛋\n1. 奶油 50g\n2) 1.5大匙醬油\n高筋麵粉：300g'
+  );
+  assert.equal(parsed.length, 11);
   assert.deepEqual(parsed[0], { name: '高筋麵粉', qty: 300, unit: 'g' });
   assert.deepEqual(parsed[1], { name: 'salt', qty: 0.5, unit: 'tsp' });
   assert.deepEqual(parsed[2], { name: 'eggs', qty: 2, unit: '' });
   assert.deepEqual(parsed[3], { name: '鹽 少許', qty: 0, unit: '' });
   assert.deepEqual(parsed[4], { name: 'Warm water', qty: 195, unit: 'ml' });
+  assert.deepEqual(parsed[5], { name: '高筋麵粉', qty: 200, unit: 'g' });
+  assert.deepEqual(parsed[6], { name: '高筋麵粉', qty: 200, unit: 'g' });
+  assert.deepEqual(parsed[7], { name: '雞蛋', qty: 2, unit: '顆' });
+  assert.deepEqual(parsed[8], { name: '奶油', qty: 50, unit: 'g' });
+  assert.deepEqual(parsed[9], { name: '醬油', qty: 1.5, unit: '大匙' });
+  assert.deepEqual(parsed[10], { name: '高筋麵粉', qty: 300, unit: 'g' });
 
   const healed = normalizeState('corrupt');
   assert.equal(healed.schemaVersion, 1);

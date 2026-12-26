@@ -42,7 +42,7 @@
       </div>
     </header>
 
-    <div class="tabs-bar" aria-label="Recipe cards">
+    <div id="tabsBar" class="tabs-bar" aria-label="Recipe cards">
       <div id="cardTabs" class="card-tabs" role="tablist"></div>
       <button id="newCard" type="button" class="tab-add" aria-label="New card">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
@@ -69,7 +69,7 @@
             <p id="cardYield" class="card-yield"></p>
           </div>
           <div class="factor-box">
-            <output id="factorReadout" class="factor-readout" dir="ltr">×1.00</output>
+            <button id="factorReadout" type="button" class="factor-readout" dir="ltr" aria-label="Edit scale multiplier">×1.00</button>
             <span id="anchorCaption" class="anchor-caption" dir="auto"></span>
           </div>
         </div>
@@ -81,13 +81,8 @@
             <button type="button" class="ratio-chip" data-factor="1.5">1.5×</button>
             <button type="button" class="ratio-chip" data-factor="2">2×</button>
           </div>
-          <button id="resetScale" type="button" class="btn-text" data-text="resetScale" hidden>Reset ×1</button>
-        </div>
-
-        <p class="scale-hint">
-          <span data-text="scaleHelp">Tap any ingredient amount to rescale the whole card.</span>
           <span id="prepProgress" class="prep-progress" dir="ltr"></span>
-        </p>
+        </div>
 
         <ul id="ingredientList" class="ingredient-list"></ul>
 
@@ -119,7 +114,7 @@
     </div>
   </main>
 
-  <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true" hidden>
+  <div id="toast" class="toast" popover="manual" role="status" aria-live="polite" aria-atomic="true" hidden>
     <span id="toastText"></span>
     <button id="toastUndo" type="button" class="toast-undo" data-text="undo" hidden>Undo</button>
   </div>
@@ -205,6 +200,7 @@
           <button id="duplicateCardBtn" type="button" class="btn-secondary" data-text="duplicateCard" hidden>Duplicate</button>
         </div>
         <div class="dialog-actions-right">
+          <button id="editorCancel" type="button" class="btn-secondary" data-text="scaleCancel">Cancel</button>
           <button type="submit" class="btn-primary" data-text="saveCard">Save card</button>
         </div>
       </div>
@@ -234,6 +230,8 @@
       <p><strong data-text="helpWakeTitle">Kitchen wake lock.</strong> <span data-text="helpWakeBody"></span></p>
       <p><strong data-text="helpPrivacyTitle">Zero uploads.</strong> <span data-text="helpPrivacyBody"></span></p>
     </div>
+
+    <button id="helpRestoreBuiltins" type="button" class="btn-secondary btn-restore-help" data-text="restoreBuiltins" hidden>Restore 3 starter cards</button>
 
     <!-- web:install -->
     <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>

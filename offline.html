@@ -381,6 +381,12 @@ select {
 }
 
 .factor-readout {
+  min-height: var(--tap-min);
+  padding: 2px 8px;
+  margin-inline-end: -8px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
   font-family: var(--font-ui);
   font-size: clamp(1.3rem, 3.6vw, 1.65rem);
   font-weight: 700;
@@ -389,6 +395,11 @@ select {
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
   white-space: nowrap;
+}
+
+.factor-readout:hover {
+  background: var(--accent-soft);
+  border-color: var(--rule-accent);
 }
 
 .anchor-caption {
@@ -444,22 +455,16 @@ select {
   text-underline-offset: 3px;
 }
 
-.scale-hint {
-  margin: 2px 0 6px;
-  font-size: 0.85rem;
-  color: var(--muted);
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
 .prep-progress {
+  font-size: 0.85rem;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   color: var(--done);
   white-space: nowrap;
+}
+
+.prep-progress:empty {
+  display: none;
 }
 
 /* Ruled index card ingredient rows */
@@ -741,12 +746,13 @@ select {
   color: #fff;
 }
 
-/* Fixed non-shifting toast */
+/* Fixed non-shifting toast (top-layer popover when supported) */
 .toast {
   position: fixed;
-  inset-block-end: max(18px, env(safe-area-inset-bottom));
-  inset-inline-start: 50%;
+  inset: auto auto max(18px, env(safe-area-inset-bottom)) 50%;
   transform: translateX(-50%);
+  margin: 0;
+  border: 0;
   z-index: 40;
   max-width: min(92vw, 28rem);
   padding: 10px 16px;
@@ -761,6 +767,7 @@ select {
 }
 
 html[dir="rtl"] .toast {
+  inset: auto 50% max(18px, env(safe-area-inset-bottom)) auto;
   transform: translateX(50%);
 }
 
@@ -1037,6 +1044,11 @@ dialog::backdrop {
   font-size: 0.94rem;
 }
 
+.btn-restore-help {
+  width: 100%;
+  margin-bottom: 12px;
+}
+
 #update[hidden] { display: none; }
 #update {
   max-width: 100%;
@@ -1225,7 +1237,7 @@ pre {
       </div>
     </header>
 
-    <div class="tabs-bar" aria-label="Recipe cards">
+    <div id="tabsBar" class="tabs-bar" aria-label="Recipe cards">
       <div id="cardTabs" class="card-tabs" role="tablist"></div>
       <button id="newCard" type="button" class="tab-add" aria-label="New card">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
@@ -1252,7 +1264,7 @@ pre {
             <p id="cardYield" class="card-yield"></p>
           </div>
           <div class="factor-box">
-            <output id="factorReadout" class="factor-readout" dir="ltr">×1.00</output>
+            <button id="factorReadout" type="button" class="factor-readout" dir="ltr" aria-label="Edit scale multiplier">×1.00</button>
             <span id="anchorCaption" class="anchor-caption" dir="auto"></span>
           </div>
         </div>
@@ -1264,13 +1276,8 @@ pre {
             <button type="button" class="ratio-chip" data-factor="1.5">1.5×</button>
             <button type="button" class="ratio-chip" data-factor="2">2×</button>
           </div>
-          <button id="resetScale" type="button" class="btn-text" data-text="resetScale" hidden>Reset ×1</button>
-        </div>
-
-        <p class="scale-hint">
-          <span data-text="scaleHelp">Tap any ingredient amount to rescale the whole card.</span>
           <span id="prepProgress" class="prep-progress" dir="ltr"></span>
-        </p>
+        </div>
 
         <ul id="ingredientList" class="ingredient-list"></ul>
 
@@ -1302,7 +1309,7 @@ pre {
     </div>
   </main>
 
-  <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true" hidden>
+  <div id="toast" class="toast" popover="manual" role="status" aria-live="polite" aria-atomic="true" hidden>
     <span id="toastText"></span>
     <button id="toastUndo" type="button" class="toast-undo" data-text="undo" hidden>Undo</button>
   </div>
@@ -1388,6 +1395,7 @@ pre {
           <button id="duplicateCardBtn" type="button" class="btn-secondary" data-text="duplicateCard" hidden>Duplicate</button>
         </div>
         <div class="dialog-actions-right">
+          <button id="editorCancel" type="button" class="btn-secondary" data-text="scaleCancel">Cancel</button>
           <button type="submit" class="btn-primary" data-text="saveCard">Save card</button>
         </div>
       </div>
@@ -1417,6 +1425,8 @@ pre {
       <p><strong data-text="helpWakeTitle">Kitchen wake lock.</strong> <span data-text="helpWakeBody"></span></p>
       <p><strong data-text="helpPrivacyTitle">Zero uploads.</strong> <span data-text="helpPrivacyBody"></span></p>
     </div>
+
+    <button id="helpRestoreBuiltins" type="button" class="btn-secondary btn-restore-help" data-text="restoreBuiltins" hidden>Restore 3 starter cards</button>
 
     <p data-text="fixedVersion"></p>
 
@@ -1450,7 +1460,7 @@ SOFTWARE.</pre></details>
     </footer>
   </dialog>
 <script>
-const RELEASE = 'v001';
+const RELEASE = 'v002';
 </script>
 <script>
 'use strict';
@@ -1582,7 +1592,13 @@ const messages = {
     "ingSalt": "Salt",
     "ingWarmWater": "Warm water",
     "ingYeast": "Dry yeast",
-    "ingOliveOil": "Olive oil"
+    "ingOliveOil": "Olive oil",
+    "yieldScaled": "Base yield: {yield}",
+    "factorDialogTitle": "Set multiplier",
+    "factorCurrentBase": "Original ratio: ×1.00 (0.01–100)",
+    "factorEditLabel": "Edit scale multiplier",
+    "builtinsRestored": "Starter cards restored",
+    "cardDeleted": "Card deleted"
   },
   "zh-TW": {
     "name": "繁體中文",
@@ -1709,7 +1725,13 @@ const messages = {
     "ingSalt": "鹽",
     "ingWarmWater": "溫水",
     "ingYeast": "速發乾酵母",
-    "ingOliveOil": "橄欖油"
+    "ingOliveOil": "橄欖油",
+    "yieldScaled": "原產量：{yield}",
+    "factorDialogTitle": "設定倍率",
+    "factorCurrentBase": "原始基準：×1.00（0.01～100）",
+    "factorEditLabel": "修改縮放倍率",
+    "builtinsRestored": "已恢復預設食譜卡",
+    "cardDeleted": "已刪除食譜卡"
   },
   "zh-CN": {
     "name": "简体中文",
@@ -1836,7 +1858,13 @@ const messages = {
     "ingSalt": "盐",
     "ingWarmWater": "温水",
     "ingYeast": "干酵母",
-    "ingOliveOil": "橄榄油"
+    "ingOliveOil": "橄榄油",
+    "yieldScaled": "原产量：{yield}",
+    "factorDialogTitle": "设置倍率",
+    "factorCurrentBase": "原始基准：×1.00（0.01～100）",
+    "factorEditLabel": "修改缩放倍率",
+    "builtinsRestored": "已恢复默认食谱卡",
+    "cardDeleted": "已删除食谱卡"
   },
   "ja": {
     "name": "日本語",
@@ -1963,7 +1991,13 @@ const messages = {
     "ingSalt": "塩",
     "ingWarmWater": "ぬるま湯",
     "ingYeast": "ドライイースト",
-    "ingOliveOil": "オリーブ油"
+    "ingOliveOil": "オリーブ油",
+    "yieldScaled": "元の分量：{yield}",
+    "factorDialogTitle": "倍率を設定",
+    "factorCurrentBase": "基準倍率：×1.00（0.01〜100）",
+    "factorEditLabel": "倍率を変更",
+    "builtinsRestored": "サンプルカードを復元しました",
+    "cardDeleted": "カードを削除しました"
   },
   "ko": {
     "name": "한국어",
@@ -2090,7 +2124,13 @@ const messages = {
     "ingSalt": "소금",
     "ingWarmWater": "따뜻한 물",
     "ingYeast": "드라이 이스트",
-    "ingOliveOil": "올리브유"
+    "ingOliveOil": "올리브유",
+    "yieldScaled": "기본 분량: {yield}",
+    "factorDialogTitle": "배율 설정",
+    "factorCurrentBase": "기본 배율: ×1.00 (0.01–100)",
+    "factorEditLabel": "배율 수정",
+    "builtinsRestored": "기본 레시피 카드를 복원했습니다",
+    "cardDeleted": "카드를 삭제했습니다"
   },
   "es": {
     "name": "Español",
@@ -2217,7 +2257,13 @@ const messages = {
     "ingSalt": "Sal",
     "ingWarmWater": "Agua tibia",
     "ingYeast": "Levadura seca",
-    "ingOliveOil": "Aceite de oliva"
+    "ingOliveOil": "Aceite de oliva",
+    "yieldScaled": "Rendimiento base: {yield}",
+    "factorDialogTitle": "Definir multiplicador",
+    "factorCurrentBase": "Proporción original: ×1.00 (0.01–100)",
+    "factorEditLabel": "Editar multiplicador",
+    "builtinsRestored": "Tarjetas iniciales restauradas",
+    "cardDeleted": "Tarjeta eliminada"
   },
   "pt": {
     "name": "Português",
@@ -2344,7 +2390,13 @@ const messages = {
     "ingSalt": "Sal",
     "ingWarmWater": "Água morna",
     "ingYeast": "Fermento seco",
-    "ingOliveOil": "Azeite"
+    "ingOliveOil": "Azeite",
+    "yieldScaled": "Rendimento base: {yield}",
+    "factorDialogTitle": "Definir multiplicador",
+    "factorCurrentBase": "Proporção original: ×1.00 (0.01–100)",
+    "factorEditLabel": "Editar multiplicador",
+    "builtinsRestored": "Cartões iniciais restaurados",
+    "cardDeleted": "Cartão excluído"
   },
   "fr": {
     "name": "Français",
@@ -2471,7 +2523,13 @@ const messages = {
     "ingSalt": "Sel",
     "ingWarmWater": "Eau tiède",
     "ingYeast": "Levure sèche",
-    "ingOliveOil": "Huile d’olive"
+    "ingOliveOil": "Huile d’olive",
+    "yieldScaled": "Rendement de base : {yield}",
+    "factorDialogTitle": "Définir le multiplicateur",
+    "factorCurrentBase": "Ratio d’origine : ×1.00 (0.01–100)",
+    "factorEditLabel": "Modifier le multiplicateur",
+    "builtinsRestored": "Fiches d’exemple restaurées",
+    "cardDeleted": "Fiche supprimée"
   },
   "de": {
     "name": "Deutsch",
@@ -2598,7 +2656,13 @@ const messages = {
     "ingSalt": "Salz",
     "ingWarmWater": "Warmes Wasser",
     "ingYeast": "Trockenhefe",
-    "ingOliveOil": "Olivenöl"
+    "ingOliveOil": "Olivenöl",
+    "yieldScaled": "Basis-Ausbeute: {yield}",
+    "factorDialogTitle": "Multiplikator festlegen",
+    "factorCurrentBase": "Originalfaktor: ×1.00 (0.01–100)",
+    "factorEditLabel": "Skalierungsfaktor bearbeiten",
+    "builtinsRestored": "Beispielkarten wiederhergestellt",
+    "cardDeleted": "Karte gelöscht"
   },
   "it": {
     "name": "Italiano",
@@ -2725,7 +2789,13 @@ const messages = {
     "ingSalt": "Sale",
     "ingWarmWater": "Acqua tiepida",
     "ingYeast": "Lievito secco",
-    "ingOliveOil": "Olio d’oliva"
+    "ingOliveOil": "Olio d’oliva",
+    "yieldScaled": "Resa base: {yield}",
+    "factorDialogTitle": "Imposta moltiplicatore",
+    "factorCurrentBase": "Rapporto originale: ×1.00 (0.01–100)",
+    "factorEditLabel": "Modifica moltiplicatore",
+    "builtinsRestored": "Schede iniziali ripristinate",
+    "cardDeleted": "Scheda eliminata"
   },
   "ru": {
     "name": "Русский",
@@ -2852,7 +2922,13 @@ const messages = {
     "ingSalt": "Соль",
     "ingWarmWater": "Теплая вода",
     "ingYeast": "Сухие дрожжи",
-    "ingOliveOil": "Оливковое масло"
+    "ingOliveOil": "Оливковое масло",
+    "yieldScaled": "Исходный выход: {yield}",
+    "factorDialogTitle": "Задать множитель",
+    "factorCurrentBase": "Исходный масштаб: ×1.00 (0.01–100)",
+    "factorEditLabel": "Изменить множитель",
+    "builtinsRestored": "Базовые карточки восстановлены",
+    "cardDeleted": "Карточка удалена"
   },
   "tr": {
     "name": "Türkçe",
@@ -2979,7 +3055,13 @@ const messages = {
     "ingSalt": "Tuz",
     "ingWarmWater": "Ilık su",
     "ingYeast": "Kuru maya",
-    "ingOliveOil": "Zeytinyağı"
+    "ingOliveOil": "Zeytinyağı",
+    "yieldScaled": "Temel verim: {yield}",
+    "factorDialogTitle": "Çarpanı ayarla",
+    "factorCurrentBase": "Orijinal oran: ×1.00 (0.01–100)",
+    "factorEditLabel": "Ölçek çarpanını düzenle",
+    "builtinsRestored": "Başlangıç kartları geri yüklendi",
+    "cardDeleted": "Kart silindi"
   },
   "ar": {
     "name": "العربية",
@@ -3106,7 +3188,13 @@ const messages = {
     "ingSalt": "ملح",
     "ingWarmWater": "ماء دافئ",
     "ingYeast": "خميرة جافة",
-    "ingOliveOil": "زيت زيتون"
+    "ingOliveOil": "زيت زيتون",
+    "yieldScaled": "الكمية الأصلية: {yield}",
+    "factorDialogTitle": "تعيين المضاعف",
+    "factorCurrentBase": "النسبة الأصلية: ×1.00 (0.01–100)",
+    "factorEditLabel": "تعديل مضاعف المقياس",
+    "builtinsRestored": "تمت استعادة البطاقات الافتراضية",
+    "cardDeleted": "تم حذف البطاقة"
   },
   "hi": {
     "name": "हिन्दी",
@@ -3233,7 +3321,13 @@ const messages = {
     "ingSalt": "नमक",
     "ingWarmWater": "गुनगुना पानी",
     "ingYeast": "ड्राई यीस्ट",
-    "ingOliveOil": "जैतून तेल"
+    "ingOliveOil": "जैतून तेल",
+    "yieldScaled": "मूल मात्रा: {yield}",
+    "factorDialogTitle": "गुणक सेट करें",
+    "factorCurrentBase": "मूल अनुपात: ×1.00 (0.01–100)",
+    "factorEditLabel": "स्केल गुणक संपादित करें",
+    "builtinsRestored": "स्टार्टर कार्ड पुनर्स्थापित किए गए",
+    "cardDeleted": "कार्ड हटाया गया"
   },
   "bn": {
     "name": "বাংলা",
@@ -3360,7 +3454,13 @@ const messages = {
     "ingSalt": "লবণ",
     "ingWarmWater": "হালকা গরম পানি",
     "ingYeast": "ড্রাই ইস্ট",
-    "ingOliveOil": "অলিভ অয়েল"
+    "ingOliveOil": "অলিভ অয়েল",
+    "yieldScaled": "মূল পরিমাণ: {yield}",
+    "factorDialogTitle": "গুণক নির্ধারণ করুন",
+    "factorCurrentBase": "মূল অনুপাত: ×1.00 (0.01–100)",
+    "factorEditLabel": "স্কেল গুণক সম্পাদনা করুন",
+    "builtinsRestored": "প্রাথমিক কার্ড পুনরুদ্ধার করা হয়েছে",
+    "cardDeleted": "কার্ড মুছে ফেলা হয়েছে"
   },
   "id": {
     "name": "Bahasa Indonesia",
@@ -3487,7 +3587,13 @@ const messages = {
     "ingSalt": "Garam",
     "ingWarmWater": "Air hangat",
     "ingYeast": "Ragi kering",
-    "ingOliveOil": "Minyak zaitun"
+    "ingOliveOil": "Minyak zaitun",
+    "yieldScaled": "Hasil dasar: {yield}",
+    "factorDialogTitle": "Atur pengali",
+    "factorCurrentBase": "Rasio asli: ×1.00 (0.01–100)",
+    "factorEditLabel": "Ubah pengali skala",
+    "builtinsRestored": "Kartu contoh dipulihkan",
+    "cardDeleted": "Kartu dihapus"
   },
   "vi": {
     "name": "Tiếng Việt",
@@ -3614,7 +3720,13 @@ const messages = {
     "ingSalt": "Muối",
     "ingWarmWater": "Nước ấm",
     "ingYeast": "Men khô",
-    "ingOliveOil": "Dầu ô liu"
+    "ingOliveOil": "Dầu ô liu",
+    "yieldScaled": "Khẩu phần gốc: {yield}",
+    "factorDialogTitle": "Đặt hệ số nhân",
+    "factorCurrentBase": "Tỷ lệ gốc: ×1.00 (0.01–100)",
+    "factorEditLabel": "Sửa hệ số tỷ lệ",
+    "builtinsRestored": "Đã khôi phục thẻ mẫu",
+    "cardDeleted": "Đã xóa thẻ"
   },
   "th": {
     "name": "ไทย",
@@ -3741,7 +3853,13 @@ const messages = {
     "ingSalt": "เกลือ",
     "ingWarmWater": "น้ำอุ่น",
     "ingYeast": "ยีสต์แห้ง",
-    "ingOliveOil": "น้ำมันมะกอก"
+    "ingOliveOil": "น้ำมันมะกอก",
+    "yieldScaled": "ปริมาณเดิม: {yield}",
+    "factorDialogTitle": "ตั้งค่าตัวคูณ",
+    "factorCurrentBase": "อัตราส่วนเดิม: ×1.00 (0.01–100)",
+    "factorEditLabel": "แก้ไขตัวคูณสัดส่วน",
+    "builtinsRestored": "กู้คืนการ์ดตัวอย่างแล้ว",
+    "cardDeleted": "ลบการ์ดแล้ว"
   }
 };
 
@@ -3865,10 +3983,10 @@ function parseIngredientLines(text) {
   const lines = String(text || '').split(/\r?\n/);
   const result = [];
   for (const raw of lines) {
-    const line = raw.trim().replace(/^[-*•·]\s*/, '');
+    const line = raw.trim().replace(/^(?:[-*•·]|\d+[.)、]|\(\d+\))\s*/, '');
     if (!line) continue;
 
-    // Pattern A: "180g flour", "1/2 tsp salt", "2 eggs"
+    // Pattern A1: "180g flour", "1/2 tsp salt", "2 eggs"
     let m = /^(\d+\s+\d+\s*\/\s*\d+|\d+\s*\/\s*\d+|\d+(?:\.\d+)?)\s*([A-Za-z%°μ\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]{0,12})?\s+(.+)$/.exec(line);
     if (m) {
       const qty = parseNumericToken(m[1]);
@@ -3878,9 +3996,39 @@ function parseIngredientLines(text) {
       }
     }
 
-    // Pattern B: "高筋麵粉 300g", "Eggs 2 pcs", "Milk 125 ml", "Salt: 3g"
+    // Pattern A2: "200g高筋麵粉", "15ml橄欖油" (number + ASCII unit directly followed by CJK name)
+    m = /^(\d+\s*\/\s*\d+|\d+(?:\.\d+)?)\s*([A-Za-z%°μ]{1,8})([\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af].+)$/.exec(line);
+    if (m) {
+      const qty = parseNumericToken(m[1]);
+      if (Number.isFinite(qty) && qty >= 0) {
+        result.push({ name: m[3].trim(), qty, unit: m[2].trim() });
+        continue;
+      }
+    }
+
+    // Pattern A3: "2顆雞蛋", "1.5大匙醬油", "1/2小匙鹽" (number + CJK unit directly followed by name)
+    m = /^(\d+\s*\/\s*\d+|\d+(?:\.\d+)?)(大匙|小匙|茶匙|湯匙|大さじ|小さじ|公克|公斤|毫升|公升|克|杯|顆|個|隻|片|條|根|瓣|把|匙|碗|盒|包|罐|瓶|滴|撮|份|斤|兩)([\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7afA-Za-z].+)$/.exec(line);
+    if (m) {
+      const qty = parseNumericToken(m[1]);
+      if (Number.isFinite(qty) && qty >= 0) {
+        result.push({ name: m[3].trim(), qty, unit: m[2].trim() });
+        continue;
+      }
+    }
+
+    // Pattern B1: "高筋麵粉 300g", "Eggs 2 pcs", "Milk 125 ml", "Salt: 3g"
     m = /^(.+?)\s*[:：]?\s+(\d+\s+\d+\s*\/\s*\d+|\d+\s*\/\s*\d+|\d+(?:\.\d+)?)\s*(.*)$/.exec(line);
     if (m) {
+      const qty = parseNumericToken(m[2]);
+      if (Number.isFinite(qty) && qty >= 0) {
+        result.push({ name: m[1].trim(), qty, unit: (m[3] || '').trim() });
+        continue;
+      }
+    }
+
+    // Pattern B2: "高筋麵粉200g", "雞蛋2顆", "高筋麵粉：300g" (no space between name and number)
+    m = /^([^\d]+?)\s*[:：]?\s*(\d+\s*\/\s*\d+|\d+(?:\.\d+)?)\s*([A-Za-z%°μ\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]{0,12})$/.exec(line);
+    if (m && m[1].trim()) {
       const qty = parseNumericToken(m[2]);
       if (Number.isFinite(qty) && qty >= 0) {
         result.push({ name: m[1].trim(), qty, unit: (m[3] || '').trim() });
@@ -4077,9 +4225,16 @@ if (typeof module !== 'undefined') {
     return resolveCard(list[0]);
   }
 
-  // Toast with optional Undo action (fixed overlay, zero layout shift)
+  // Toast with optional Undo action (top-layer popover when supported, zero layout shift)
   let toastTimer = null;
   let undoHandler = null;
+  function hideToast() {
+    const box = el('toast');
+    if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
+    undoHandler = null;
+    try { if (typeof box.hidePopover === 'function' && box.matches(':popover-open')) box.hidePopover(); } catch {}
+    box.hidden = true;
+  }
   function showToast(text, onUndo = null, duration = 1800) {
     const box = el('toast');
     const undoBtn = el('toastUndo');
@@ -4087,17 +4242,18 @@ if (typeof module !== 'undefined') {
     undoHandler = onUndo;
     undoBtn.hidden = !onUndo;
     box.hidden = false;
+    try {
+      if (typeof box.showPopover === 'function') {
+        if (box.matches(':popover-open')) box.hidePopover();
+        box.showPopover();
+      }
+    } catch {}
     if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
-      box.hidden = true;
-      undoHandler = null;
-    }, onUndo ? Math.max(duration, 4200) : duration);
+    toastTimer = setTimeout(hideToast, onUndo ? Math.max(duration, 6000) : duration);
   }
   el('toastUndo').onclick = () => {
     const fn = undoHandler;
-    undoHandler = null;
-    el('toast').hidden = true;
-    if (toastTimer) clearTimeout(toastTimer);
+    hideToast();
     if (fn) fn();
   };
 
@@ -4203,12 +4359,15 @@ if (typeof module !== 'undefined') {
 
     const active = getActiveCard();
     renderTabs(active ? active.id : null);
+    el('helpRestoreBuiltins').hidden = state.hiddenBuiltins.length === 0;
 
     if (!active) {
+      el('tabsBar').hidden = true;
       el('emptyState').hidden = false;
       el('cardStack').hidden = true;
       return;
     }
+    el('tabsBar').hidden = false;
     el('emptyState').hidden = true;
     el('cardStack').hidden = false;
 
@@ -4218,9 +4377,18 @@ if (typeof module !== 'undefined') {
     const checkedSet = new Set(state.checked[active.id] || []);
 
     el('cardTitle').textContent = active.title;
-    el('cardYield').textContent = active.yieldText || '';
-    el('cardYield').hidden = !active.yieldText;
-    el('factorReadout').textContent = formatFactor(factor);
+    if (active.yieldText) {
+      el('cardYield').textContent = isScaled
+        ? formatMsg(t.yieldScaled, { yield: active.yieldText })
+        : active.yieldText;
+      el('cardYield').hidden = false;
+    } else {
+      el('cardYield').textContent = '';
+      el('cardYield').hidden = true;
+    }
+    const factorStr = formatFactor(factor);
+    el('factorReadout').textContent = factorStr;
+    el('factorReadout').setAttribute('aria-label', t.factorEditLabel + ' ' + factorStr);
 
     const anchorIng = scaleInfo.anchorId
       ? active.ingredients.find(it => it.id === scaleInfo.anchorId)
@@ -4229,12 +4397,11 @@ if (typeof module !== 'undefined') {
       const qtyStr = formatQty(scaleInfo.anchorQty) + (anchorIng.unit ? ' ' + anchorIng.unit : '');
       el('anchorCaption').textContent = formatMsg(t.anchorHint, { name: anchorIng.name, qty: qtyStr });
     } else if (isScaled) {
-      el('anchorCaption').textContent = formatFactor(factor);
+      el('anchorCaption').textContent = factorStr;
     } else {
       el('anchorCaption').textContent = t.scaleBase;
     }
 
-    el('resetScale').hidden = !isScaled;
     for (const chip of document.querySelectorAll('.ratio-chip')) {
       const f = Number(chip.dataset.factor);
       chip.classList.toggle('is-active', Math.abs(factor - f) < 0.005);
@@ -4348,7 +4515,7 @@ if (typeof module !== 'undefined') {
     });
   };
 
-  // Quick ratio chips & reset
+  // Quick ratio chips & custom multiplier
   for (const chip of document.querySelectorAll('.ratio-chip')) {
     chip.onclick = () => {
       const active = getActiveCard();
@@ -4361,12 +4528,11 @@ if (typeof module !== 'undefined') {
     };
   }
 
-  el('resetScale').onclick = () => {
+  el('factorReadout').onclick = () => {
     const active = getActiveCard();
     if (!active) return;
-    delete state.scales[active.id];
-    saveState();
-    render();
+    const factor = (state.scales[active.id] || { factor: 1 }).factor || 1;
+    openFactorDialog(active, factor);
   };
 
   // Copy scaled recipe as clean plain text
@@ -4401,9 +4567,14 @@ if (typeof module !== 'undefined') {
   el('copyRecipe').onclick = async () => {
     const active = getActiveCard();
     if (!active) return;
+    const t = dict();
     const scaleInfo = state.scales[active.id] || { factor: 1 };
     const factor = scaleInfo.factor || 1;
-    const lines = [active.title + ' (' + formatFactor(factor) + ')'];
+    const isScaled = Math.abs(factor - 1) > 0.001;
+    const lines = [isScaled ? active.title + ' (' + formatFactor(factor) + ')' : active.title];
+    if (active.yieldText) {
+      lines.push(isScaled ? formatMsg(t.yieldScaled, { yield: active.yieldText }) : active.yieldText);
+    }
     for (const ing of active.ingredients) {
       if (ing.qty > 0) {
         lines.push('- ' + ing.name + ': ' + formatQty(ing.qty * factor) + (ing.unit ? ' ' + ing.unit : ''));
@@ -4412,8 +4583,8 @@ if (typeof module !== 'undefined') {
       }
     }
     if (active.steps) lines.push('', active.steps);
-    const ok = await copyText(lines.join('\n'), dict().recipeCopied);
-    if (!ok) showToast(dict().copyFailed, null, 2400);
+    const ok = await copyText(lines.join('\n'), t.recipeCopied);
+    if (!ok) showToast(t.copyFailed, null, 2400);
   };
 
   // Share tool URL inside Help dialog (R053 — never includes user recipes!)
@@ -4446,11 +4617,12 @@ if (typeof module !== 'undefined') {
     }
   };
 
-  // Quick scale dialog
+  // Quick scale dialog (supports both ingredient-anchor scaling and direct multiplier input)
   let scalingTarget = null;
   function openScaleDialog(card, ing, currentScaled) {
     const t = dict();
-    scalingTarget = { cardId: card.id, ing };
+    scalingTarget = { mode: 'ingredient', cardId: card.id, ing };
+    el('scaleDialogTitle').textContent = t.scaleDialogTitle;
     el('scaleIngName').textContent = ing.name;
     const baseStr = formatQty(ing.qty) + (ing.unit ? ' ' + ing.unit : '');
     el('scaleBaseInfo').textContent = formatMsg(t.scaleCurrentBase, { qty: baseStr });
@@ -4463,14 +4635,38 @@ if (typeof module !== 'undefined') {
       el('scaleInput').select();
     }, 30);
   }
+  function openFactorDialog(card, currentFactor) {
+    const t = dict();
+    scalingTarget = { mode: 'factor', cardId: card.id };
+    el('scaleDialogTitle').textContent = t.factorDialogTitle;
+    el('scaleIngName').textContent = card.title;
+    el('scaleBaseInfo').textContent = t.factorCurrentBase;
+    el('scaleInput').value = formatQty(currentFactor);
+    el('scaleUnit').textContent = '×';
+    el('scaleError').hidden = true;
+    scaleDialog.showModal();
+    setTimeout(() => {
+      el('scaleInput').focus();
+      el('scaleInput').select();
+    }, 30);
+  }
   el('scaleClose').onclick = () => scaleDialog.close();
   el('scaleCancel').onclick = () => scaleDialog.close();
 
   function stepScaleInput(delta) {
     const cur = Number(el('scaleInput').value);
-    const step = cur >= 100 ? 10 : cur >= 20 ? 5 : cur >= 5 ? 1 : 0.5;
-    const base = Number.isFinite(cur) && cur > 0 ? cur : (scalingTarget?.ing.qty || 1);
-    const next = Math.max(0.1, Math.round((base + delta * step) * 100) / 100);
+    const fallbackBase = scalingTarget?.mode === 'factor' ? 1 : (scalingTarget?.ing?.qty || 1);
+    const base = Number.isFinite(cur) && cur > 0 ? cur : fallbackBase;
+    let step;
+    if (scalingTarget?.mode === 'factor') {
+      if (delta > 0) step = base >= 5 ? 0.5 : base >= 1 ? 0.25 : 0.1;
+      else step = base > 5 ? 0.5 : base > 1 ? 0.25 : 0.1;
+    } else if (delta > 0) {
+      step = base >= 100 ? 10 : base >= 20 ? 5 : base >= 5 ? 1 : base >= 1 ? 0.5 : 0.1;
+    } else {
+      step = base > 100 ? 10 : base > 20 ? 5 : base > 5 ? 1 : base > 1 ? 0.5 : 0.1;
+    }
+    const next = Math.max(0.01, Math.round((base + delta * step) * 100) / 100);
     el('scaleInput').value = formatQty(next);
     el('scaleError').hidden = true;
   }
@@ -4486,12 +4682,23 @@ if (typeof module !== 'undefined') {
       el('scaleError').hidden = false;
       return;
     }
-    const factor = computeFactor(scalingTarget.ing.qty, val);
-    state.scales[scalingTarget.cardId] = {
-      factor,
-      anchorId: scalingTarget.ing.id,
-      anchorQty: val
-    };
+    if (scalingTarget.mode === 'factor') {
+      const factor = Math.max(0.01, Math.min(100, val));
+      if (Math.abs(factor - 1) < 0.001) delete state.scales[scalingTarget.cardId];
+      else state.scales[scalingTarget.cardId] = { factor, anchorId: null, anchorQty: null };
+    } else {
+      const factor = computeFactor(scalingTarget.ing.qty, val);
+      if (Math.abs(factor - 1) < 0.001) {
+        delete state.scales[scalingTarget.cardId];
+      } else {
+        const clampedQty = Math.round((scalingTarget.ing.qty * factor + Number.EPSILON) * 10000) / 10000;
+        state.scales[scalingTarget.cardId] = {
+          factor,
+          anchorId: scalingTarget.ing.id,
+          anchorQty: clampedQty
+        };
+      }
+    }
     saveState();
     scaleDialog.close();
     render();
@@ -4505,6 +4712,7 @@ if (typeof module !== 'undefined') {
     const t = dict();
     const row = document.createElement('div');
     row.className = 'editor-row';
+    if (typeof data.id === 'string' && data.id) row.dataset.id = data.id;
 
     const nameIn = document.createElement('input');
     nameIn.type = 'text';
@@ -4540,6 +4748,7 @@ if (typeof module !== 'undefined') {
     delBtn.onclick = () => {
       if (el('editorRows').children.length > 1) row.remove();
       else {
+        delete row.dataset.id;
         nameIn.value = '';
         qtyIn.value = '';
         unitIn.value = '';
@@ -4589,6 +4798,7 @@ if (typeof module !== 'undefined') {
     if (active) openEditor(active);
   };
   el('editorClose').onclick = () => editorDialog.close();
+  el('editorCancel').onclick = () => editorDialog.close();
   el('addRowBtn').onclick = () => addEditorRow();
 
   el('toggleImport').onclick = () => {
@@ -4615,19 +4825,23 @@ if (typeof module !== 'undefined') {
     el('importError').hidden = true;
   };
 
-  function collectEditorCard() {
+  function collectEditorCard(preserveIds = true) {
     const t = dict();
     const title = el('fieldTitle').value.trim();
     if (!title) return { error: t.needTitle };
     const ingredients = [];
+    const usedIds = new Set();
     for (const row of el('editorRows').children) {
       const name = row.querySelector('[data-col="name"]').value.trim();
       const rawQty = row.querySelector('[data-col="qty"]').value.trim();
       const unit = row.querySelector('[data-col="unit"]').value.trim();
       if (!name) continue;
       const qtyNum = rawQty === '' ? 0 : Number(rawQty);
+      let id = preserveIds && row.dataset.id ? row.dataset.id : makeUid('i');
+      if (usedIds.has(id)) id = makeUid('i');
+      usedIds.add(id);
       ingredients.push({
-        id: makeUid('i'),
+        id,
         name,
         qty: Number.isFinite(qtyNum) && qtyNum > 0 ? qtyNum : 0,
         unit
@@ -4644,26 +4858,48 @@ if (typeof module !== 'undefined') {
     };
   }
 
+  function reconcileScale(prevScale, prevCard, nextIngredients) {
+    if (!prevScale || !Number.isFinite(prevScale.factor) || Math.abs(prevScale.factor - 1) <= 0.001) return null;
+    if (!prevScale.anchorId) return prevScale;
+    const prevIng = prevCard.ingredients.find(i => i.id === prevScale.anchorId);
+    const nextIng = nextIngredients.find(i => i.id === prevScale.anchorId);
+    if (prevIng && nextIng && nextIng.qty > 0 && Math.abs(nextIng.qty - prevIng.qty) < 1e-9) {
+      return prevScale;
+    }
+    return null;
+  }
+
   el('editorForm').onsubmit = event => {
     event.preventDefault();
-    const res = collectEditorCard();
+    const res = collectEditorCard(true);
     if (res.error) {
       el('editorError').textContent = res.error;
       el('editorError').hidden = false;
       return;
     }
+    const validIds = new Set(res.card.ingredients.map(i => i.id));
     if (editingCard && !editingCard.builtin) {
       const idx = state.cards.findIndex(c => c.id === editingCard.id);
       if (idx >= 0) {
         state.cards[idx] = { id: editingCard.id, builtin: false, ...res.card };
-        delete state.scales[editingCard.id];
+        const keptChecks = (state.checked[editingCard.id] || []).filter(id => validIds.has(id));
+        if (keptChecks.length) state.checked[editingCard.id] = keptChecks;
+        else delete state.checked[editingCard.id];
+        const nextScale = reconcileScale(state.scales[editingCard.id], editingCard, res.card.ingredients);
+        if (nextScale) state.scales[editingCard.id] = nextScale;
+        else delete state.scales[editingCard.id];
         state.activeId = editingCard.id;
       }
     } else if (editingCard && editingCard.builtin) {
-      // Editing a starter card converts it into a customized local card while keeping slot clean
+      // Editing a starter card converts it into a customized local card while preserving prep checks
       const newId = makeUid('card');
       state.cards.push({ id: newId, builtin: false, ...res.card });
       if (!state.hiddenBuiltins.includes(editingCard.id)) state.hiddenBuiltins.push(editingCard.id);
+      const keptChecks = (state.checked[editingCard.id] || []).filter(id => validIds.has(id));
+      if (keptChecks.length) state.checked[newId] = keptChecks;
+      delete state.checked[editingCard.id];
+      const nextScale = reconcileScale(state.scales[editingCard.id], editingCard, res.card.ingredients);
+      if (nextScale) state.scales[newId] = nextScale;
       delete state.scales[editingCard.id];
       state.activeId = newId;
     } else {
@@ -4678,7 +4914,7 @@ if (typeof module !== 'undefined') {
   };
 
   el('duplicateCardBtn').onclick = () => {
-    const res = collectEditorCard();
+    const res = collectEditorCard(false);
     if (res.error) {
       el('editorError').textContent = res.error;
       el('editorError').hidden = false;
@@ -4701,27 +4937,47 @@ if (typeof module !== 'undefined') {
       el('deleteCardBtn').classList.add('is-armed');
       return;
     }
-    if (editingCard.builtin) {
-      if (!state.hiddenBuiltins.includes(editingCard.id)) state.hiddenBuiltins.push(editingCard.id);
+    const deletedCard = editingCard;
+    const prevCards = [...state.cards];
+    const prevHidden = [...state.hiddenBuiltins];
+    const prevScale = state.scales[deletedCard.id] ? { ...state.scales[deletedCard.id] } : null;
+    const prevChecks = state.checked[deletedCard.id] ? [...state.checked[deletedCard.id]] : null;
+    const prevActive = state.activeId;
+
+    if (deletedCard.builtin) {
+      if (!state.hiddenBuiltins.includes(deletedCard.id)) state.hiddenBuiltins.push(deletedCard.id);
     } else {
-      state.cards = state.cards.filter(c => c.id !== editingCard.id);
+      state.cards = state.cards.filter(c => c.id !== deletedCard.id);
     }
-    delete state.scales[editingCard.id];
-    delete state.checked[editingCard.id];
+    delete state.scales[deletedCard.id];
+    delete state.checked[deletedCard.id];
     const remaining = allCards();
     state.activeId = remaining.length ? remaining[0].id : '';
     saveState();
     editorDialog.close();
     render();
+    showToast(t.cardDeleted, () => {
+      state.cards = prevCards;
+      state.hiddenBuiltins = prevHidden;
+      if (prevScale) state.scales[deletedCard.id] = prevScale;
+      if (prevChecks) state.checked[deletedCard.id] = prevChecks;
+      state.activeId = prevActive;
+      saveState();
+      render();
+    });
   };
 
-  el('restoreBuiltins').onclick = () => {
+  function restoreStarterCards(fromHelp = false) {
     state.hiddenBuiltins = [];
-    state.activeId = BUILTIN_RECIPES[0].id;
+    if (!getActiveCard()) state.activeId = BUILTIN_RECIPES[0].id;
     storageCorrupted = false;
     saveState();
+    if (fromHelp && helpDialog.open) helpDialog.close();
     render();
-  };
+    if (fromHelp) showToast(dict().builtinsRestored);
+  }
+  el('restoreBuiltins').onclick = () => restoreStarterCards(false);
+  el('helpRestoreBuiltins').onclick = () => restoreStarterCards(true);
 
   // Translation & language switching
   function translate() {

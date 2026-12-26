@@ -367,6 +367,12 @@ select {
 }
 
 .factor-readout {
+  min-height: var(--tap-min);
+  padding: 2px 8px;
+  margin-inline-end: -8px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
   font-family: var(--font-ui);
   font-size: clamp(1.3rem, 3.6vw, 1.65rem);
   font-weight: 700;
@@ -375,6 +381,11 @@ select {
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
   white-space: nowrap;
+}
+
+.factor-readout:hover {
+  background: var(--accent-soft);
+  border-color: var(--rule-accent);
 }
 
 .anchor-caption {
@@ -430,22 +441,16 @@ select {
   text-underline-offset: 3px;
 }
 
-.scale-hint {
-  margin: 2px 0 6px;
-  font-size: 0.85rem;
-  color: var(--muted);
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
 .prep-progress {
+  font-size: 0.85rem;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   color: var(--done);
   white-space: nowrap;
+}
+
+.prep-progress:empty {
+  display: none;
 }
 
 /* Ruled index card ingredient rows */
@@ -727,12 +732,13 @@ select {
   color: #fff;
 }
 
-/* Fixed non-shifting toast */
+/* Fixed non-shifting toast (top-layer popover when supported) */
 .toast {
   position: fixed;
-  inset-block-end: max(18px, env(safe-area-inset-bottom));
-  inset-inline-start: 50%;
+  inset: auto auto max(18px, env(safe-area-inset-bottom)) 50%;
   transform: translateX(-50%);
+  margin: 0;
+  border: 0;
   z-index: 40;
   max-width: min(92vw, 28rem);
   padding: 10px 16px;
@@ -747,6 +753,7 @@ select {
 }
 
 html[dir="rtl"] .toast {
+  inset: auto 50% max(18px, env(safe-area-inset-bottom)) auto;
   transform: translateX(50%);
 }
 
@@ -1021,6 +1028,11 @@ dialog::backdrop {
   margin: 0;
   line-height: 1.6;
   font-size: 0.94rem;
+}
+
+.btn-restore-help {
+  width: 100%;
+  margin-bottom: 12px;
 }
 
 #update[hidden] { display: none; }

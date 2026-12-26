@@ -99,10 +99,10 @@ function parseIngredientLines(text) {
   const lines = String(text || '').split(/\r?\n/);
   const result = [];
   for (const raw of lines) {
-    const line = raw.trim().replace(/^[-*•·]\s*/, '');
+    const line = raw.trim().replace(/^(?:[-*•·]|\d+[.)、]|\(\d+\))\s*/, '');
     if (!line) continue;
 
-    // Pattern A: "180g flour", "1/2 tsp salt", "2 eggs"
+    // Pattern A1: "180g flour", "1/2 tsp salt", "2 eggs"
     let m = /^(\d+\s+\d+\s*\/\s*\d+|\d+\s*\/\s*\d+|\d+(?:\.\d+)?)\s*([A-Za-z%°μ\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]{0,12})?\s+(.+)$/.exec(line);
     if (m) {
       const qty = parseNumericToken(m[1]);
@@ -112,9 +112,39 @@ function parseIngredientLines(text) {
       }
     }
 
-    // Pattern B: "高筋麵粉 300g", "Eggs 2 pcs", "Milk 125 ml", "Salt: 3g"
+    // Pattern A2: "200g高筋麵粉", "15ml橄欖油" (number + ASCII unit directly followed by CJK name)
+    m = /^(\d+\s*\/\s*\d+|\d+(?:\.\d+)?)\s*([A-Za-z%°μ]{1,8})([\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af].+)$/.exec(line);
+    if (m) {
+      const qty = parseNumericToken(m[1]);
+      if (Number.isFinite(qty) && qty >= 0) {
+        result.push({ name: m[3].trim(), qty, unit: m[2].trim() });
+        continue;
+      }
+    }
+
+    // Pattern A3: "2顆雞蛋", "1.5大匙醬油", "1/2小匙鹽" (number + CJK unit directly followed by name)
+    m = /^(\d+\s*\/\s*\d+|\d+(?:\.\d+)?)(大匙|小匙|茶匙|湯匙|大さじ|小さじ|公克|公斤|毫升|公升|克|杯|顆|個|隻|片|條|根|瓣|把|匙|碗|盒|包|罐|瓶|滴|撮|份|斤|兩)([\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7afA-Za-z].+)$/.exec(line);
+    if (m) {
+      const qty = parseNumericToken(m[1]);
+      if (Number.isFinite(qty) && qty >= 0) {
+        result.push({ name: m[3].trim(), qty, unit: m[2].trim() });
+        continue;
+      }
+    }
+
+    // Pattern B1: "高筋麵粉 300g", "Eggs 2 pcs", "Milk 125 ml", "Salt: 3g"
     m = /^(.+?)\s*[:：]?\s+(\d+\s+\d+\s*\/\s*\d+|\d+\s*\/\s*\d+|\d+(?:\.\d+)?)\s*(.*)$/.exec(line);
     if (m) {
+      const qty = parseNumericToken(m[2]);
+      if (Number.isFinite(qty) && qty >= 0) {
+        result.push({ name: m[1].trim(), qty, unit: (m[3] || '').trim() });
+        continue;
+      }
+    }
+
+    // Pattern B2: "高筋麵粉200g", "雞蛋2顆", "高筋麵粉：300g" (no space between name and number)
+    m = /^([^\d]+?)\s*[:：]?\s*(\d+\s*\/\s*\d+|\d+(?:\.\d+)?)\s*([A-Za-z%°μ\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]{0,12})$/.exec(line);
+    if (m && m[1].trim()) {
       const qty = parseNumericToken(m[2]);
       if (Number.isFinite(qty) && qty >= 0) {
         result.push({ name: m[1].trim(), qty, unit: (m[3] || '').trim() });

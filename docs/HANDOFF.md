@@ -4,7 +4,7 @@
 - 產品名稱：**倍數食譜卡**（Recipe Scale），純靜態離線優先 Web App（W2-B #34）。
 - 解決情境：廚房備料時手邊雞蛋只有 2 顆或麵粉只剩 180g，點一下食譜卡上任一食材改成現有量，整張食譜所有調料與克數立刻以穩定等寬數字等比連動換算。
 - 裝置優先順序：一般全裝置工具（行動裝置單手直握優先，桌機滑鼠與鍵盤完整可用）。
-- 目前版本標記：**`v001 · Beta`**（`version.js` 嚴格保持 `const RELEASE = 'v001';`）。
+- 目前版本標記：**`v002 · Beta`**（`version.js` 嚴格保持 `const RELEASE = 'v002';`）。
 
 ## 使用者已確認的偏好、專案例外及原因
 - 2026-12-25 一次性授權：設計拍板、實作、自動化驗收、產生單檔 `offline.html`、獨立 `git` 提交、`gh` 建立公開倉 `peterkuo/recipe-scale`、啟用 GitHub Pages、公開目錄走 `directory-queue` 投遞箱、完成標準收尾與登記狀態板。
@@ -53,7 +53,14 @@ node tools/preview.mjs
 - GoatCounter：正式站 `/recipe-scale/` 單次瀏覽統計（`site.js`）；未申請額外 Google Search Console 驗證標籤。
 
 ## 已測項目與結果、實機待測項目
-- 待本輪測試完成後回填。
+- 2026-12-26（`v002` 依 `docs/REVIEW.md` 完成 Top 3 與關鍵 Bug 修繕）：
+  - 編輯器保留既有食材 ID，存檔時同步清理已刪食材的劃記孤兒 ID、不無故清空縮放狀態，內建卡轉自訂卡時轉移有效劃記並清理舊 ID；補齊編輯器底部「取消」鈕與刪除卡片 6 秒 Undo Toast。
+  - 縮放狀態下 `#cardYield` 明確標註原產量，複製配方同步帶入產量且 `1×` 免印 `(×1.00)`；點右上角 `#factorReadout` 可直接輸入任意倍率（`0.01–100`）；修正極端倍率夾值時 `#anchorCaption` 同步與 `scaleInput` 對稱步進（下限 `0.01`）。
+  - 強化 `parseIngredientLines` 支援 `1. ` / `2) ` 編號前綴與無空白中文寫法（如 `200g高筋麵粉`、`高筋麵粉200g`、`2顆雞蛋`、`1.5大匙醬油`）。
+  - 主卡 80/20 減法：移除重複的 `#resetScale` 與常駐 `.scale-hint`（`#prepProgress` 移至 `.ratio-strip` 右側），空狀態隱藏 `.tabs-bar`，並在「？」彈窗於有隱藏內建卡時提供恢復入口；`#toast` 升級 `popover="manual"`（R098 Top Layer）。
+  - 全 18 語系補齊新增鍵值，重建 `offline.html`。
+  - 自動化驗證：`node --test tools/verify.mjs` 19/19 全過、`stability-lint` 0 error / 0 warn、`stability-smoke` 5/5 gates 全過。
+- 實機待測項目：iPhone / Android Wake Lock、長按選字與加入主畫面獨立安裝。
 
 ## 已知限制與下一步
 - 實機 iPhone / Android Wake Lock、長按選字與加入主畫面獨立安裝仍待實機抽測。

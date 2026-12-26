@@ -2,12 +2,12 @@
 
 A tactile, offline-first recipe index card scaler for phones, tablets, and desktop browsers. Live site: [peterkuo.github.io/recipe-scale](https://peterkuo.github.io/recipe-scale/) · Browse all tools: [Web Apps Directory](https://peterkuo.github.io/webApps/)
 
-> Currently published as **`v001 · Beta`** — all core scaling, prep check-off, local card management, and offline features work cleanly.
+> Currently published as **`v002 · Beta`** — all core scaling, prep check-off, local card management, and offline features work cleanly.
 
 ## What it does
 
 - **Anchor-based proportional scaling:** Only have 2 eggs or 180 g of flour? Tap any ingredient amount on the card, enter what you have on hand, and every other quantity rescales immediately with tabular numerals that never jitter.
-- **Quick ratio presets:** Jump straight to `½×`, `1×`, `1.5×`, or `2×`, or tap **Reset ×1** to restore the original ratio.
+- **Quick ratio presets & custom multiplier:** Jump straight to `½×`, `1×`, `1.5×`, or `2×`, or tap the multiplier readout (`×1.00`) to enter any custom factor (`0.01–100`).
 - **Prep check-off with Undo:** Cross off measured ingredients as you cook. Clearing marks includes an Undo action in case of a mis-tap.
 - **Multiple local recipe cards:** Includes 3 classic starter cards (*Japanese Soufflé Pancakes*, *Classic Buttermilk Scones*, *Basic Pizza Dough*). Create, edit, duplicate, delete (two-tap confirmation), or paste plain-text ingredient lines to add cards quickly.
 - **Copy scaled recipe:** Copy the currently scaled title, multiplier, ingredients, and method notes as clean plain text.

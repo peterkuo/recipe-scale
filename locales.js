@@ -127,7 +127,13 @@ const messages = {
     "ingSalt": "Salt",
     "ingWarmWater": "Warm water",
     "ingYeast": "Dry yeast",
-    "ingOliveOil": "Olive oil"
+    "ingOliveOil": "Olive oil",
+    "yieldScaled": "Base yield: {yield}",
+    "factorDialogTitle": "Set multiplier",
+    "factorCurrentBase": "Original ratio: ×1.00 (0.01–100)",
+    "factorEditLabel": "Edit scale multiplier",
+    "builtinsRestored": "Starter cards restored",
+    "cardDeleted": "Card deleted"
   },
   "zh-TW": {
     "name": "繁體中文",
@@ -254,7 +260,13 @@ const messages = {
     "ingSalt": "鹽",
     "ingWarmWater": "溫水",
     "ingYeast": "速發乾酵母",
-    "ingOliveOil": "橄欖油"
+    "ingOliveOil": "橄欖油",
+    "yieldScaled": "原產量：{yield}",
+    "factorDialogTitle": "設定倍率",
+    "factorCurrentBase": "原始基準：×1.00（0.01～100）",
+    "factorEditLabel": "修改縮放倍率",
+    "builtinsRestored": "已恢復預設食譜卡",
+    "cardDeleted": "已刪除食譜卡"
   },
   "zh-CN": {
     "name": "简体中文",
@@ -381,7 +393,13 @@ const messages = {
     "ingSalt": "盐",
     "ingWarmWater": "温水",
     "ingYeast": "干酵母",
-    "ingOliveOil": "橄榄油"
+    "ingOliveOil": "橄榄油",
+    "yieldScaled": "原产量：{yield}",
+    "factorDialogTitle": "设置倍率",
+    "factorCurrentBase": "原始基准：×1.00（0.01～100）",
+    "factorEditLabel": "修改缩放倍率",
+    "builtinsRestored": "已恢复默认食谱卡",
+    "cardDeleted": "已删除食谱卡"
   },
   "ja": {
     "name": "日本語",
@@ -508,7 +526,13 @@ const messages = {
     "ingSalt": "塩",
     "ingWarmWater": "ぬるま湯",
     "ingYeast": "ドライイースト",
-    "ingOliveOil": "オリーブ油"
+    "ingOliveOil": "オリーブ油",
+    "yieldScaled": "元の分量：{yield}",
+    "factorDialogTitle": "倍率を設定",
+    "factorCurrentBase": "基準倍率：×1.00（0.01〜100）",
+    "factorEditLabel": "倍率を変更",
+    "builtinsRestored": "サンプルカードを復元しました",
+    "cardDeleted": "カードを削除しました"
   },
   "ko": {
     "name": "한국어",
@@ -635,7 +659,13 @@ const messages = {
     "ingSalt": "소금",
     "ingWarmWater": "따뜻한 물",
     "ingYeast": "드라이 이스트",
-    "ingOliveOil": "올리브유"
+    "ingOliveOil": "올리브유",
+    "yieldScaled": "기본 분량: {yield}",
+    "factorDialogTitle": "배율 설정",
+    "factorCurrentBase": "기본 배율: ×1.00 (0.01–100)",
+    "factorEditLabel": "배율 수정",
+    "builtinsRestored": "기본 레시피 카드를 복원했습니다",
+    "cardDeleted": "카드를 삭제했습니다"
   },
   "es": {
     "name": "Español",
@@ -762,7 +792,13 @@ const messages = {
     "ingSalt": "Sal",
     "ingWarmWater": "Agua tibia",
     "ingYeast": "Levadura seca",
-    "ingOliveOil": "Aceite de oliva"
+    "ingOliveOil": "Aceite de oliva",
+    "yieldScaled": "Rendimiento base: {yield}",
+    "factorDialogTitle": "Definir multiplicador",
+    "factorCurrentBase": "Proporción original: ×1.00 (0.01–100)",
+    "factorEditLabel": "Editar multiplicador",
+    "builtinsRestored": "Tarjetas iniciales restauradas",
+    "cardDeleted": "Tarjeta eliminada"
   },
   "pt": {
     "name": "Português",
@@ -889,7 +925,13 @@ const messages = {
     "ingSalt": "Sal",
     "ingWarmWater": "Água morna",
     "ingYeast": "Fermento seco",
-    "ingOliveOil": "Azeite"
+    "ingOliveOil": "Azeite",
+    "yieldScaled": "Rendimento base: {yield}",
+    "factorDialogTitle": "Definir multiplicador",
+    "factorCurrentBase": "Proporção original: ×1.00 (0.01–100)",
+    "factorEditLabel": "Editar multiplicador",
+    "builtinsRestored": "Cartões iniciais restaurados",
+    "cardDeleted": "Cartão excluído"
   },
   "fr": {
     "name": "Français",
@@ -1016,7 +1058,13 @@ const messages = {
     "ingSalt": "Sel",
     "ingWarmWater": "Eau tiède",
     "ingYeast": "Levure sèche",
-    "ingOliveOil": "Huile d’olive"
+    "ingOliveOil": "Huile d’olive",
+    "yieldScaled": "Rendement de base : {yield}",
+    "factorDialogTitle": "Définir le multiplicateur",
+    "factorCurrentBase": "Ratio d’origine : ×1.00 (0.01–100)",
+    "factorEditLabel": "Modifier le multiplicateur",
+    "builtinsRestored": "Fiches d’exemple restaurées",
+    "cardDeleted": "Fiche supprimée"
   },
   "de": {
     "name": "Deutsch",
@@ -1143,7 +1191,13 @@ const messages = {
     "ingSalt": "Salz",
     "ingWarmWater": "Warmes Wasser",
     "ingYeast": "Trockenhefe",
-    "ingOliveOil": "Olivenöl"
+    "ingOliveOil": "Olivenöl",
+    "yieldScaled": "Basis-Ausbeute: {yield}",
+    "factorDialogTitle": "Multiplikator festlegen",
+    "factorCurrentBase": "Originalfaktor: ×1.00 (0.01–100)",
+    "factorEditLabel": "Skalierungsfaktor bearbeiten",
+    "builtinsRestored": "Beispielkarten wiederhergestellt",
+    "cardDeleted": "Karte gelöscht"
   },
   "it": {
     "name": "Italiano",
@@ -1270,7 +1324,13 @@ const messages = {
     "ingSalt": "Sale",
     "ingWarmWater": "Acqua tiepida",
     "ingYeast": "Lievito secco",
-    "ingOliveOil": "Olio d’oliva"
+    "ingOliveOil": "Olio d’oliva",
+    "yieldScaled": "Resa base: {yield}",
+    "factorDialogTitle": "Imposta moltiplicatore",
+    "factorCurrentBase": "Rapporto originale: ×1.00 (0.01–100)",
+    "factorEditLabel": "Modifica moltiplicatore",
+    "builtinsRestored": "Schede iniziali ripristinate",
+    "cardDeleted": "Scheda eliminata"
   },
   "ru": {
     "name": "Русский",
@@ -1397,7 +1457,13 @@ const messages = {
     "ingSalt": "Соль",
     "ingWarmWater": "Теплая вода",
     "ingYeast": "Сухие дрожжи",
-    "ingOliveOil": "Оливковое масло"
+    "ingOliveOil": "Оливковое масло",
+    "yieldScaled": "Исходный выход: {yield}",
+    "factorDialogTitle": "Задать множитель",
+    "factorCurrentBase": "Исходный масштаб: ×1.00 (0.01–100)",
+    "factorEditLabel": "Изменить множитель",
+    "builtinsRestored": "Базовые карточки восстановлены",
+    "cardDeleted": "Карточка удалена"
   },
   "tr": {
     "name": "Türkçe",
@@ -1524,7 +1590,13 @@ const messages = {
     "ingSalt": "Tuz",
     "ingWarmWater": "Ilık su",
     "ingYeast": "Kuru maya",
-    "ingOliveOil": "Zeytinyağı"
+    "ingOliveOil": "Zeytinyağı",
+    "yieldScaled": "Temel verim: {yield}",
+    "factorDialogTitle": "Çarpanı ayarla",
+    "factorCurrentBase": "Orijinal oran: ×1.00 (0.01–100)",
+    "factorEditLabel": "Ölçek çarpanını düzenle",
+    "builtinsRestored": "Başlangıç kartları geri yüklendi",
+    "cardDeleted": "Kart silindi"
   },
   "ar": {
     "name": "العربية",
@@ -1651,7 +1723,13 @@ const messages = {
     "ingSalt": "ملح",
     "ingWarmWater": "ماء دافئ",
     "ingYeast": "خميرة جافة",
-    "ingOliveOil": "زيت زيتون"
+    "ingOliveOil": "زيت زيتون",
+    "yieldScaled": "الكمية الأصلية: {yield}",
+    "factorDialogTitle": "تعيين المضاعف",
+    "factorCurrentBase": "النسبة الأصلية: ×1.00 (0.01–100)",
+    "factorEditLabel": "تعديل مضاعف المقياس",
+    "builtinsRestored": "تمت استعادة البطاقات الافتراضية",
+    "cardDeleted": "تم حذف البطاقة"
   },
   "hi": {
     "name": "हिन्दी",
@@ -1778,7 +1856,13 @@ const messages = {
     "ingSalt": "नमक",
     "ingWarmWater": "गुनगुना पानी",
     "ingYeast": "ड्राई यीस्ट",
-    "ingOliveOil": "जैतून तेल"
+    "ingOliveOil": "जैतून तेल",
+    "yieldScaled": "मूल मात्रा: {yield}",
+    "factorDialogTitle": "गुणक सेट करें",
+    "factorCurrentBase": "मूल अनुपात: ×1.00 (0.01–100)",
+    "factorEditLabel": "स्केल गुणक संपादित करें",
+    "builtinsRestored": "स्टार्टर कार्ड पुनर्स्थापित किए गए",
+    "cardDeleted": "कार्ड हटाया गया"
   },
   "bn": {
     "name": "বাংলা",
@@ -1905,7 +1989,13 @@ const messages = {
     "ingSalt": "লবণ",
     "ingWarmWater": "হালকা গরম পানি",
     "ingYeast": "ড্রাই ইস্ট",
-    "ingOliveOil": "অলিভ অয়েল"
+    "ingOliveOil": "অলিভ অয়েল",
+    "yieldScaled": "মূল পরিমাণ: {yield}",
+    "factorDialogTitle": "গুণক নির্ধারণ করুন",
+    "factorCurrentBase": "মূল অনুপাত: ×1.00 (0.01–100)",
+    "factorEditLabel": "স্কেল গুণক সম্পাদনা করুন",
+    "builtinsRestored": "প্রাথমিক কার্ড পুনরুদ্ধার করা হয়েছে",
+    "cardDeleted": "কার্ড মুছে ফেলা হয়েছে"
   },
   "id": {
     "name": "Bahasa Indonesia",
@@ -2032,7 +2122,13 @@ const messages = {
     "ingSalt": "Garam",
     "ingWarmWater": "Air hangat",
     "ingYeast": "Ragi kering",
-    "ingOliveOil": "Minyak zaitun"
+    "ingOliveOil": "Minyak zaitun",
+    "yieldScaled": "Hasil dasar: {yield}",
+    "factorDialogTitle": "Atur pengali",
+    "factorCurrentBase": "Rasio asli: ×1.00 (0.01–100)",
+    "factorEditLabel": "Ubah pengali skala",
+    "builtinsRestored": "Kartu contoh dipulihkan",
+    "cardDeleted": "Kartu dihapus"
   },
   "vi": {
     "name": "Tiếng Việt",
@@ -2159,7 +2255,13 @@ const messages = {
     "ingSalt": "Muối",
     "ingWarmWater": "Nước ấm",
     "ingYeast": "Men khô",
-    "ingOliveOil": "Dầu ô liu"
+    "ingOliveOil": "Dầu ô liu",
+    "yieldScaled": "Khẩu phần gốc: {yield}",
+    "factorDialogTitle": "Đặt hệ số nhân",
+    "factorCurrentBase": "Tỷ lệ gốc: ×1.00 (0.01–100)",
+    "factorEditLabel": "Sửa hệ số tỷ lệ",
+    "builtinsRestored": "Đã khôi phục thẻ mẫu",
+    "cardDeleted": "Đã xóa thẻ"
   },
   "th": {
     "name": "ไทย",
@@ -2286,7 +2388,13 @@ const messages = {
     "ingSalt": "เกลือ",
     "ingWarmWater": "น้ำอุ่น",
     "ingYeast": "ยีสต์แห้ง",
-    "ingOliveOil": "น้ำมันมะกอก"
+    "ingOliveOil": "น้ำมันมะกอก",
+    "yieldScaled": "ปริมาณเดิม: {yield}",
+    "factorDialogTitle": "ตั้งค่าตัวคูณ",
+    "factorCurrentBase": "อัตราส่วนเดิม: ×1.00 (0.01–100)",
+    "factorEditLabel": "แก้ไขตัวคูณสัดส่วน",
+    "builtinsRestored": "กู้คืนการ์ดตัวอย่างแล้ว",
+    "cardDeleted": "ลบการ์ดแล้ว"
   }
 };
 

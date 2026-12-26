@@ -104,9 +104,16 @@
     return resolveCard(list[0]);
   }
 
-  // Toast with optional Undo action (fixed overlay, zero layout shift)
+  // Toast with optional Undo action (top-layer popover when supported, zero layout shift)
   let toastTimer = null;
   let undoHandler = null;
+  function hideToast() {
+    const box = el('toast');
+    if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
+    undoHandler = null;
+    try { if (typeof box.hidePopover === 'function' && box.matches(':popover-open')) box.hidePopover(); } catch {}
+    box.hidden = true;
+  }
   function showToast(text, onUndo = null, duration = 1800) {
     const box = el('toast');
     const undoBtn = el('toastUndo');
@@ -114,17 +121,18 @@
     undoHandler = onUndo;
     undoBtn.hidden = !onUndo;
     box.hidden = false;
+    try {
+      if (typeof box.showPopover === 'function') {
+        if (box.matches(':popover-open')) box.hidePopover();
+        box.showPopover();
+      }
+    } catch {}
     if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
-      box.hidden = true;
-      undoHandler = null;
-    }, onUndo ? Math.max(duration, 4200) : duration);
+    toastTimer = setTimeout(hideToast, onUndo ? Math.max(duration, 6000) : duration);
   }
   el('toastUndo').onclick = () => {
     const fn = undoHandler;
-    undoHandler = null;
-    el('toast').hidden = true;
-    if (toastTimer) clearTimeout(toastTimer);
+    hideToast();
     if (fn) fn();
   };
 
@@ -230,12 +238,15 @@
 
     const active = getActiveCard();
     renderTabs(active ? active.id : null);
+    el('helpRestoreBuiltins').hidden = state.hiddenBuiltins.length === 0;
 
     if (!active) {
+      el('tabsBar').hidden = true;
       el('emptyState').hidden = false;
       el('cardStack').hidden = true;
       return;
     }
+    el('tabsBar').hidden = false;
     el('emptyState').hidden = true;
     el('cardStack').hidden = false;
 
@@ -245,9 +256,18 @@
     const checkedSet = new Set(state.checked[active.id] || []);
 
     el('cardTitle').textContent = active.title;
-    el('cardYield').textContent = active.yieldText || '';
-    el('cardYield').hidden = !active.yieldText;
-    el('factorReadout').textContent = formatFactor(factor);
+    if (active.yieldText) {
+      el('cardYield').textContent = isScaled
+        ? formatMsg(t.yieldScaled, { yield: active.yieldText })
+        : active.yieldText;
+      el('cardYield').hidden = false;
+    } else {
+      el('cardYield').textContent = '';
+      el('cardYield').hidden = true;
+    }
+    const factorStr = formatFactor(factor);
+    el('factorReadout').textContent = factorStr;
+    el('factorReadout').setAttribute('aria-label', t.factorEditLabel + ' ' + factorStr);
 
     const anchorIng = scaleInfo.anchorId
       ? active.ingredients.find(it => it.id === scaleInfo.anchorId)
@@ -256,12 +276,11 @@
       const qtyStr = formatQty(scaleInfo.anchorQty) + (anchorIng.unit ? ' ' + anchorIng.unit : '');
       el('anchorCaption').textContent = formatMsg(t.anchorHint, { name: anchorIng.name, qty: qtyStr });
     } else if (isScaled) {
-      el('anchorCaption').textContent = formatFactor(factor);
+      el('anchorCaption').textContent = factorStr;
     } else {
       el('anchorCaption').textContent = t.scaleBase;
     }
 
-    el('resetScale').hidden = !isScaled;
     for (const chip of document.querySelectorAll('.ratio-chip')) {
       const f = Number(chip.dataset.factor);
       chip.classList.toggle('is-active', Math.abs(factor - f) < 0.005);
@@ -375,7 +394,7 @@
     });
   };
 
-  // Quick ratio chips & reset
+  // Quick ratio chips & custom multiplier
   for (const chip of document.querySelectorAll('.ratio-chip')) {
     chip.onclick = () => {
       const active = getActiveCard();
@@ -388,12 +407,11 @@
     };
   }
 
-  el('resetScale').onclick = () => {
+  el('factorReadout').onclick = () => {
     const active = getActiveCard();
     if (!active) return;
-    delete state.scales[active.id];
-    saveState();
-    render();
+    const factor = (state.scales[active.id] || { factor: 1 }).factor || 1;
+    openFactorDialog(active, factor);
   };
 
   // Copy scaled recipe as clean plain text
@@ -428,9 +446,14 @@
   el('copyRecipe').onclick = async () => {
     const active = getActiveCard();
     if (!active) return;
+    const t = dict();
     const scaleInfo = state.scales[active.id] || { factor: 1 };
     const factor = scaleInfo.factor || 1;
-    const lines = [active.title + ' (' + formatFactor(factor) + ')'];
+    const isScaled = Math.abs(factor - 1) > 0.001;
+    const lines = [isScaled ? active.title + ' (' + formatFactor(factor) + ')' : active.title];
+    if (active.yieldText) {
+      lines.push(isScaled ? formatMsg(t.yieldScaled, { yield: active.yieldText }) : active.yieldText);
+    }
     for (const ing of active.ingredients) {
       if (ing.qty > 0) {
         lines.push('- ' + ing.name + ': ' + formatQty(ing.qty * factor) + (ing.unit ? ' ' + ing.unit : ''));
@@ -439,8 +462,8 @@
       }
     }
     if (active.steps) lines.push('', active.steps);
-    const ok = await copyText(lines.join('\n'), dict().recipeCopied);
-    if (!ok) showToast(dict().copyFailed, null, 2400);
+    const ok = await copyText(lines.join('\n'), t.recipeCopied);
+    if (!ok) showToast(t.copyFailed, null, 2400);
   };
 
   // Share tool URL inside Help dialog (R053 — never includes user recipes!)
@@ -473,11 +496,12 @@
     }
   };
 
-  // Quick scale dialog
+  // Quick scale dialog (supports both ingredient-anchor scaling and direct multiplier input)
   let scalingTarget = null;
   function openScaleDialog(card, ing, currentScaled) {
     const t = dict();
-    scalingTarget = { cardId: card.id, ing };
+    scalingTarget = { mode: 'ingredient', cardId: card.id, ing };
+    el('scaleDialogTitle').textContent = t.scaleDialogTitle;
     el('scaleIngName').textContent = ing.name;
     const baseStr = formatQty(ing.qty) + (ing.unit ? ' ' + ing.unit : '');
     el('scaleBaseInfo').textContent = formatMsg(t.scaleCurrentBase, { qty: baseStr });
@@ -490,14 +514,38 @@
       el('scaleInput').select();
     }, 30);
   }
+  function openFactorDialog(card, currentFactor) {
+    const t = dict();
+    scalingTarget = { mode: 'factor', cardId: card.id };
+    el('scaleDialogTitle').textContent = t.factorDialogTitle;
+    el('scaleIngName').textContent = card.title;
+    el('scaleBaseInfo').textContent = t.factorCurrentBase;
+    el('scaleInput').value = formatQty(currentFactor);
+    el('scaleUnit').textContent = '×';
+    el('scaleError').hidden = true;
+    scaleDialog.showModal();
+    setTimeout(() => {
+      el('scaleInput').focus();
+      el('scaleInput').select();
+    }, 30);
+  }
   el('scaleClose').onclick = () => scaleDialog.close();
   el('scaleCancel').onclick = () => scaleDialog.close();
 
   function stepScaleInput(delta) {
     const cur = Number(el('scaleInput').value);
-    const step = cur >= 100 ? 10 : cur >= 20 ? 5 : cur >= 5 ? 1 : 0.5;
-    const base = Number.isFinite(cur) && cur > 0 ? cur : (scalingTarget?.ing.qty || 1);
-    const next = Math.max(0.1, Math.round((base + delta * step) * 100) / 100);
+    const fallbackBase = scalingTarget?.mode === 'factor' ? 1 : (scalingTarget?.ing?.qty || 1);
+    const base = Number.isFinite(cur) && cur > 0 ? cur : fallbackBase;
+    let step;
+    if (scalingTarget?.mode === 'factor') {
+      if (delta > 0) step = base >= 5 ? 0.5 : base >= 1 ? 0.25 : 0.1;
+      else step = base > 5 ? 0.5 : base > 1 ? 0.25 : 0.1;
+    } else if (delta > 0) {
+      step = base >= 100 ? 10 : base >= 20 ? 5 : base >= 5 ? 1 : base >= 1 ? 0.5 : 0.1;
+    } else {
+      step = base > 100 ? 10 : base > 20 ? 5 : base > 5 ? 1 : base > 1 ? 0.5 : 0.1;
+    }
+    const next = Math.max(0.01, Math.round((base + delta * step) * 100) / 100);
     el('scaleInput').value = formatQty(next);
     el('scaleError').hidden = true;
   }
@@ -513,12 +561,23 @@
       el('scaleError').hidden = false;
       return;
     }
-    const factor = computeFactor(scalingTarget.ing.qty, val);
-    state.scales[scalingTarget.cardId] = {
-      factor,
-      anchorId: scalingTarget.ing.id,
-      anchorQty: val
-    };
+    if (scalingTarget.mode === 'factor') {
+      const factor = Math.max(0.01, Math.min(100, val));
+      if (Math.abs(factor - 1) < 0.001) delete state.scales[scalingTarget.cardId];
+      else state.scales[scalingTarget.cardId] = { factor, anchorId: null, anchorQty: null };
+    } else {
+      const factor = computeFactor(scalingTarget.ing.qty, val);
+      if (Math.abs(factor - 1) < 0.001) {
+        delete state.scales[scalingTarget.cardId];
+      } else {
+        const clampedQty = Math.round((scalingTarget.ing.qty * factor + Number.EPSILON) * 10000) / 10000;
+        state.scales[scalingTarget.cardId] = {
+          factor,
+          anchorId: scalingTarget.ing.id,
+          anchorQty: clampedQty
+        };
+      }
+    }
     saveState();
     scaleDialog.close();
     render();
@@ -532,6 +591,7 @@
     const t = dict();
     const row = document.createElement('div');
     row.className = 'editor-row';
+    if (typeof data.id === 'string' && data.id) row.dataset.id = data.id;
 
     const nameIn = document.createElement('input');
     nameIn.type = 'text';
@@ -567,6 +627,7 @@
     delBtn.onclick = () => {
       if (el('editorRows').children.length > 1) row.remove();
       else {
+        delete row.dataset.id;
         nameIn.value = '';
         qtyIn.value = '';
         unitIn.value = '';
@@ -616,6 +677,7 @@
     if (active) openEditor(active);
   };
   el('editorClose').onclick = () => editorDialog.close();
+  el('editorCancel').onclick = () => editorDialog.close();
   el('addRowBtn').onclick = () => addEditorRow();
 
   el('toggleImport').onclick = () => {
@@ -642,19 +704,23 @@
     el('importError').hidden = true;
   };
 
-  function collectEditorCard() {
+  function collectEditorCard(preserveIds = true) {
     const t = dict();
     const title = el('fieldTitle').value.trim();
     if (!title) return { error: t.needTitle };
     const ingredients = [];
+    const usedIds = new Set();
     for (const row of el('editorRows').children) {
       const name = row.querySelector('[data-col="name"]').value.trim();
       const rawQty = row.querySelector('[data-col="qty"]').value.trim();
       const unit = row.querySelector('[data-col="unit"]').value.trim();
       if (!name) continue;
       const qtyNum = rawQty === '' ? 0 : Number(rawQty);
+      let id = preserveIds && row.dataset.id ? row.dataset.id : makeUid('i');
+      if (usedIds.has(id)) id = makeUid('i');
+      usedIds.add(id);
       ingredients.push({
-        id: makeUid('i'),
+        id,
         name,
         qty: Number.isFinite(qtyNum) && qtyNum > 0 ? qtyNum : 0,
         unit
@@ -671,26 +737,48 @@
     };
   }
 
+  function reconcileScale(prevScale, prevCard, nextIngredients) {
+    if (!prevScale || !Number.isFinite(prevScale.factor) || Math.abs(prevScale.factor - 1) <= 0.001) return null;
+    if (!prevScale.anchorId) return prevScale;
+    const prevIng = prevCard.ingredients.find(i => i.id === prevScale.anchorId);
+    const nextIng = nextIngredients.find(i => i.id === prevScale.anchorId);
+    if (prevIng && nextIng && nextIng.qty > 0 && Math.abs(nextIng.qty - prevIng.qty) < 1e-9) {
+      return prevScale;
+    }
+    return null;
+  }
+
   el('editorForm').onsubmit = event => {
     event.preventDefault();
-    const res = collectEditorCard();
+    const res = collectEditorCard(true);
     if (res.error) {
       el('editorError').textContent = res.error;
       el('editorError').hidden = false;
       return;
     }
+    const validIds = new Set(res.card.ingredients.map(i => i.id));
     if (editingCard && !editingCard.builtin) {
       const idx = state.cards.findIndex(c => c.id === editingCard.id);
       if (idx >= 0) {
         state.cards[idx] = { id: editingCard.id, builtin: false, ...res.card };
-        delete state.scales[editingCard.id];
+        const keptChecks = (state.checked[editingCard.id] || []).filter(id => validIds.has(id));
+        if (keptChecks.length) state.checked[editingCard.id] = keptChecks;
+        else delete state.checked[editingCard.id];
+        const nextScale = reconcileScale(state.scales[editingCard.id], editingCard, res.card.ingredients);
+        if (nextScale) state.scales[editingCard.id] = nextScale;
+        else delete state.scales[editingCard.id];
         state.activeId = editingCard.id;
       }
     } else if (editingCard && editingCard.builtin) {
-      // Editing a starter card converts it into a customized local card while keeping slot clean
+      // Editing a starter card converts it into a customized local card while preserving prep checks
       const newId = makeUid('card');
       state.cards.push({ id: newId, builtin: false, ...res.card });
       if (!state.hiddenBuiltins.includes(editingCard.id)) state.hiddenBuiltins.push(editingCard.id);
+      const keptChecks = (state.checked[editingCard.id] || []).filter(id => validIds.has(id));
+      if (keptChecks.length) state.checked[newId] = keptChecks;
+      delete state.checked[editingCard.id];
+      const nextScale = reconcileScale(state.scales[editingCard.id], editingCard, res.card.ingredients);
+      if (nextScale) state.scales[newId] = nextScale;
       delete state.scales[editingCard.id];
       state.activeId = newId;
     } else {
@@ -705,7 +793,7 @@
   };
 
   el('duplicateCardBtn').onclick = () => {
-    const res = collectEditorCard();
+    const res = collectEditorCard(false);
     if (res.error) {
       el('editorError').textContent = res.error;
       el('editorError').hidden = false;
@@ -728,27 +816,47 @@
       el('deleteCardBtn').classList.add('is-armed');
       return;
     }
-    if (editingCard.builtin) {
-      if (!state.hiddenBuiltins.includes(editingCard.id)) state.hiddenBuiltins.push(editingCard.id);
+    const deletedCard = editingCard;
+    const prevCards = [...state.cards];
+    const prevHidden = [...state.hiddenBuiltins];
+    const prevScale = state.scales[deletedCard.id] ? { ...state.scales[deletedCard.id] } : null;
+    const prevChecks = state.checked[deletedCard.id] ? [...state.checked[deletedCard.id]] : null;
+    const prevActive = state.activeId;
+
+    if (deletedCard.builtin) {
+      if (!state.hiddenBuiltins.includes(deletedCard.id)) state.hiddenBuiltins.push(deletedCard.id);
     } else {
-      state.cards = state.cards.filter(c => c.id !== editingCard.id);
+      state.cards = state.cards.filter(c => c.id !== deletedCard.id);
     }
-    delete state.scales[editingCard.id];
-    delete state.checked[editingCard.id];
+    delete state.scales[deletedCard.id];
+    delete state.checked[deletedCard.id];
     const remaining = allCards();
     state.activeId = remaining.length ? remaining[0].id : '';
     saveState();
     editorDialog.close();
     render();
+    showToast(t.cardDeleted, () => {
+      state.cards = prevCards;
+      state.hiddenBuiltins = prevHidden;
+      if (prevScale) state.scales[deletedCard.id] = prevScale;
+      if (prevChecks) state.checked[deletedCard.id] = prevChecks;
+      state.activeId = prevActive;
+      saveState();
+      render();
+    });
   };
 
-  el('restoreBuiltins').onclick = () => {
+  function restoreStarterCards(fromHelp = false) {
     state.hiddenBuiltins = [];
-    state.activeId = BUILTIN_RECIPES[0].id;
+    if (!getActiveCard()) state.activeId = BUILTIN_RECIPES[0].id;
     storageCorrupted = false;
     saveState();
+    if (fromHelp && helpDialog.open) helpDialog.close();
     render();
-  };
+    if (fromHelp) showToast(dict().builtinsRestored);
+  }
+  el('restoreBuiltins').onclick = () => restoreStarterCards(false);
+  el('helpRestoreBuiltins').onclick = () => restoreStarterCards(true);
 
   // Translation & language switching
   function translate() {
